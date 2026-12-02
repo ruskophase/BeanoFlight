@@ -12,6 +12,7 @@ from .capture import digest,FEATURE_SCHEMA
 from .models import (MachineJob,MachineEvent,MachineCommand,Version,Operation,Run,Station,User,identity,now)
 from .quantities import DomainError
 from .service import get,audit
+from .sorting_modes import SELECT_ALL, VALVE_RECIPES
 from .sorter_controls import connection_for,Connection,NoRedirect
 
 RECIPE={'schema':'beanosort-machine-recipe/v1','operation_mode':'all_pass_through','relation':'pass_all',
@@ -23,12 +24,23 @@ def install_recipe(db):
         if not s.scalar(select(Station).filter_by(name='Live sorter')):
             s.add(Station(id=identity('station'),name='Live sorter',kind='machine',
                           capabilities={'execution_methods':['manual','simulated']}))
-        row=s.scalar(select(Version).filter_by(kind='recipe',name='All Pass-through · live machine'))
-        if row:return row.id
-        operator=s.scalar(select(User.id).where(User.active==True,User.role=='admin').order_by(User.created_at))
-        if not operator:raise DomainError('Initialize an administrator before enabling machine jobs')
-        row=Version(id=identity('version'),kind='recipe',name='All Pass-through · live machine',version=1,data=RECIPE,operator_id=operator)
-        s.add(row);return row.id
+        recipes = [
+            ('All Pass-through · live machine', RECIPE),
+            ('Select All · nozzle tuning', {
+                'schema': RECIPE['schema'], 'operation_mode': SELECT_ALL, 'relation': 'select_all',
+                'decision': 'Target every confirmed track. Issue a valve command when its predicted crossing meets the nozzle and timing checks.',
+            }),
+        ]
+        ids = {}
+        for name, data in recipes:
+            row = s.scalar(select(Version).filter_by(kind='recipe', name=name, version=1))
+            if row is None:
+                operator = s.scalar(select(User.id).where(User.active==True, User.role=='admin').order_by(User.created_at))
+                if not operator:raise DomainError('Initialize an administrator before enabling machine jobs')
+                row = Version(id=identity('version'), kind='recipe', name=name, version=1, data=data, operator_id=operator)
+                s.add(row)
+            ids[data["operation_mode"]] = row.id
+        return ids["all_pass_through"]
 
 
 class Transport:
@@ -39,7 +51,9 @@ class Transport:
         request=Request(endpoint+path,None if body is None else json.dumps(body).encode(),
                         {'Authorization':'Bearer '+token,'Content-Type':'application/json'})
         try:
-            with build_opener(ProxyHandler({}),NoRedirect()).open(request,timeout=8 if path.endswith('/fastcam/status') else 3) as r:
+            timeout=8 if path.endswith('/fastcam/status') else 3
+            if body is not None and path.endswith('/motors'):timeout=10
+            with build_opener(ProxyHandler({}),NoRedirect()).open(request,timeout=timeout) as r:
                 payload=r.read(4*1024*1024+1)
                 if len(payload)>4*1024*1024:raise DomainError('Machine response exceeded the numerical page limit')
                 return json.loads(payload)
@@ -47,7 +61,9 @@ class Transport:
             try:message=json.loads(exc.read(4096)).get('error','Machine request failed')
             except Exception:message='Machine request failed'
             raise DomainError(f'Machine: {message}') from None
-        except OSError as exc:raise DomainError('Machine job service is unreachable; commands and evidence will retry') from exc
+        except OSError as exc:
+            if path.endswith('/motors'):raise DomainError('Machine job service unreachable. Refresh to check the last acknowledged values.') from exc
+            raise DomainError('Machine job service is unreachable; commands and evidence will retry') from exc
 
     def crop(self,endpoint,run_id,sequence,camera):
         """One bounded read, only on an operator's photo request; never a command."""
@@ -92,6 +108,9 @@ class Integration:
         selected=next((x for x in catalog['settings'] if x['id']==data.get('machine_settings')),None)
         if not selected:raise DomainError('Choose a current machine settings bundle')
         source=data.get('machine_source','live')
+        recipe = SELECT_ALL if data.get('select_all') else 'live_cutoff_v1' if data.get('live_cutoff') else 'all_pass_through'
+        if recipe in VALVE_RECIPES and (source != 'live' or recipe not in catalog.get('recipes', [])):
+            raise DomainError(f'Live valve sorting requires live cameras and a machine service advertising {recipe}')
         if source not in {x['id'] for x in catalog['sources']}:raise DomainError('Unknown capture source')
         if source!='live' and self.db.environment!='simulation':raise DomainError('Replay requires isolated simulation inventory')
         mode=data.get('image_mode','none')
@@ -100,14 +119,28 @@ class Integration:
         except ValueError:raise DomainError('Enter a whole number of active run seconds') from None
         if not 1<=duration<=catalog['maximum_duration_seconds']:raise DomainError('Duration must be 1–1800 seconds')
         from .fastcam import plan
-        fastcam=plan(data,source,duration,selected['values'].get('cameras'))
+        fastcam=plan(data,source,duration,selected['values'].get('cameras'),
+            load_trigger=lambda: self.transport.call(endpoint,'/v1/fastcam-defaults')['trigger'])
         if fastcam and not catalog.get('fastcam_capture_supported'):raise DomainError('Update the machine job service before scheduling FastCamUSB')
+        profile=data.get('measurement_profile')
+        if profile and (profile!='stereo_provisional_v2' or profile not in catalog.get('measurement_profiles',())
+                        or recipe in VALVE_RECIPES or fastcam or mode!='none'):
+            raise DomainError('Stereo profiling requires supported All Pass-through settings with image saves and FastCamUSB off')
         return {'endpoint':endpoint,'remote_id':str(uuid.uuid5(uuid.NAMESPACE_URL,'beanosort:'+data['key'])),
-            'request':{'machine_id':catalog['machine_id'],'recipe':'all_pass_through','source':source,'paced':True,
+            'request':{'machine_id':catalog['machine_id'],'recipe':SELECT_ALL if recipe == SELECT_ALL else 'all_pass_through','source':source,'paced':True,
             'duration_seconds':duration,'image_mode':mode,'settings':selected['values'],'settings_sha256':selected['id'],
-            'configuration':catalog.get('configuration'),**({'fastcam':fastcam} if fastcam else {})}}
+            'configuration':catalog.get('configuration'),**({'fastcam':fastcam} if fastcam else {}),
+            **({'measurement_profile':profile} if profile else {})}}
     def enqueue(self,user_id,operation_id,key,action):
         if action not in {'start','pause','resume','end','stop'}:raise DomainError('Unknown machine command')
+        if action=='start':
+            with self.db.read() as s:
+                user=get(s,User,user_id);require_role(user,'operator','supervisor','admin')
+                job=get(s,MachineJob,operation_id)
+                preflight=job.state=='prepared' and job.request.get('recipe') in VALVE_RECIPES
+                endpoint=job.endpoint
+            if preflight and not self.transport.call(endpoint,'/v1/valve-status').get('ready'):
+                raise DomainError('Valve board disconnected, unsynchronized or busy. This job is still prepared.')
         with self.db.write() as s:
             user=get(s,User,user_id);require_role(user,'operator','supervisor','admin')
             job=get(s,MachineJob,operation_id);op=get(s,Operation,operation_id)
@@ -163,7 +196,8 @@ class Integration:
         for command in commands:
             if command.action=='start':
                 self.workflow.start(op.operator_id,op.id,source_run_id=job.remote_id)
-                self.transport.call(job.endpoint,path,job.request)
+                manifest = {k:v for k,v in job.request.items() if k not in {"selection_preview","preview_recipe_id"}}
+                self.transport.call(job.endpoint,path,manifest)
                 with self.db.read() as s:ready=get(s,Operation,op.id).status=='running'
                 if ready:
                     self.transport.call(job.endpoint,path+'/commands',{'id':command.id+':feed','action':'resume'})
@@ -175,14 +209,14 @@ class Integration:
             if event['sequence']!=expected:raise DomainError('Numerical journal gap; reconciliation is blocked until it is recovered')
             expected+=1
         with self.db.read() as s:run=s.scalar(select(Run).filter_by(operation_id=op.id))
-        beans=[compact(e['data'],job.remote_id,job.request['source']) for e in events if e['kind']=='bean']
+        beans=[compact(e['data'],job.remote_id,job.request['source'],recipe=job.request['recipe']) for e in events if e['kind']=='bean']
         if beans:
             self.workflow.ingest(op.operator_id,run.id,'machine:'+str(job.cursor+1)+':'+str(expected-1),beans)
         # Ingest is itself duplicate-safe. A crash between ingest and cursor commit
         # replays the same immutable batch, never duplicates a particle.
         with self.db.write() as s:
             current=get(s,MachineJob,op.id);operation=get(s,Operation,op.id)
-            if current.cursor!=job.cursor:return
+            if current.cursor!=job.cursor or current.state in {'completed','failed','cancelled'}:return
             for event in events:
                 key=(op.id,event['sequence']);old=s.get(MachineEvent,key);checksum=digest(event)
                 if old and old.digest!=checksum:raise DomainError('Machine journal event changed after receipt')
@@ -201,22 +235,34 @@ class Integration:
                 {'state':current.state,'journal_cursor':current.cursor,'final_sequence':final},operation)
 
 
-def compact(bean,run_id,source):
-    v=bean['features']
-    def avg(field):
-        values=[v.get(c+'_'+field) for c in ('caml','camr')];values=[x for x in values if x is not None]
-        return sum(values)/len(values) if values else None
-    provenance={'source':'machine-job:'+run_id,'version':'all-pass-v1'}
+def measured_features(values):
+    def camera_mean(field):
+        readings = [values.get(camera + '_' + field) for camera in ('caml', 'camr')]
+        known = [value for value in readings if value is not None]
+        return sum(known) / len(known) if known else None
+
+    return {'shape':None, 'defects':None, 'brightness':None, 'lab_l':camera_mean('lab_l_mean'),
+            'lab_chroma':camera_mean('lab_chroma_mean'), 'size_mm':camera_mean('ellipse_major_mm'),
+            'area_mm2':values.get('projected_area_geomean_mm2'),
+            'volume_proxy_mm3':values.get('rotational_ellipsoid_volume_proxy_mm3')}
+
+
+def compact(bean,run_id,source,*,recipe='all_pass_through'):
+    selective = recipe in VALVE_RECIPES
+    provenance={'source':'machine-job:'+run_id,'version':SELECT_ALL if recipe==SELECT_ALL else 'live-cutoff-v1' if selective else 'all-pass-v1'}
+    decision,action=(bean.get('decision','unknown'),bean.get('action','unknown')) if selective else ('pass','not_issued')
+    if selective and action=='attempted':
+        cycle=bean.get('gate_cycle') or {}
+        prefix = 'select-all' if recipe == SELECT_ALL else 'cutoff'
+        if (cycle.get('success') is not True or cycle.get('source')!='esp32-s2-gptimer'
+                or cycle.get('decision_id')!=f"{prefix}:{run_id}:{bean['bean_sequence']}"):
+            raise DomainError('A capture trial requires the matching board-reported successful valve cycle')
     return {'schema':FEATURE_SCHEMA,'key':run_id+':'+str(bean['bean_sequence']),'sequence':bean['ordinal'],
-        'source_at':None,'decision':'pass','action':'not_issued','features':{
-            'shape':None,'defects':None,'brightness':None,'lab_l':avg('lab_l_mean'),
-            'lab_chroma':avg('lab_chroma_mean'),'size_mm':avg('ellipse_major_mm'),
-            'area_mm2':v.get('projected_area_geomean_mm2'),
-            'volume_proxy_mm3':v.get('rotational_ellipsoid_volume_proxy_mm3')},
+        'source_at':None,'decision':decision,'action':action,'features':measured_features(bean['features']),
         'evidence':{'features':{'kind':'image_derived',**provenance},
-                    'decision':{'kind':'model_derived',**provenance},'action':{'kind':'controller_record',**provenance}},
+                    'decision':{'kind':'controller_record' if recipe==SELECT_ALL else 'model_derived',**provenance},'action':{'kind':'controller_record',**provenance}},
         'machine_evidence':{**bean,'source':source,'physical_passage':source=='live',
-            'destination_evidence':'intended Pass-through; physical arrival not independently measured'}}
+            'destination_evidence':'estimated from valve records; no chute verification' if selective else 'intended Pass-through; physical arrival not independently measured'}}
 
 
 def register_routes(app,db,machine,user_for,form):
@@ -240,6 +286,11 @@ def register_routes(app,db,machine,user_for,form):
                 require_role(user,'operator','supervisor','admin');job=get(s,MachineJob,key);op=get(s,Operation,key)
                 if job.state!='failed' or job.status.get('final_sequence') is None or job.cursor<job.status['final_sequence']:
                     raise DomainError('Recover the final numerical journal before reviewing interrupted work')
+                if op.release_status!='not_reconciled' or op.status=='completed':
+                    return RedirectResponse('/jobs/'+key,status_code=303)
+                if op.status in {'finishing','awaiting_reconciliation'}:
+                    return RedirectResponse('/jobs/'+key+'/weigh',status_code=303)
+                if op.status!='failed':raise DomainError('Only a failed operation can enter failure review')
                 if data.get('accept_incomplete')!='on':raise DomainError('Acknowledge that the interrupted run may have incomplete measurements')
                 op.status='finishing';audit(s,user,'machine_failure_reviewed',{'error':job.status.get('error'),'cursor':job.cursor},op)
             return RedirectResponse('/jobs/'+key+'/weigh',status_code=303)

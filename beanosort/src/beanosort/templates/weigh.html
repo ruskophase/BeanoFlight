@@ -14,6 +14,12 @@
 {% if row.saved_weight %}<p class="notice">Saved weighing from {{ row.saved_weight.created_at|localtime }}. Confirm it is unchanged, or enter a new weight.</p>{% endif %}<input type="hidden" name="revision_{{ row.stream }}" value="{{ row.container.revision }}">
 {% if row.container.tare_mg is none %}<label>Empty-container tare (kg)<input name="tare_{{ row.stream }}" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,6})?" required data-weigh-tare placeholder="Enter known empty-container tare"></label><p class="muted">No tare is recorded. Enter it explicitly; it will be saved with the accepted reconciliation.</p>
 {% else %}<p>Tare: <strong>{{ row.container.tare_mg|kg3 if row.container.tare_mg % 1000 == 0 else row.container.tare_mg|kg }} kg</strong></p>{% endif %}
+{% if previous_weights is defined %}{% set previous = previous_weights.get(row.container.id) %}
+<p data-previous-gross>{% if previous %}{{ 'Calculated gross at receiving' if previous.calculated else 'Last recorded gross' }}
+<strong>{{ previous.gross_mg|kg3 if previous.gross_mg % 1000 == 0 else previous.gross_mg|kg }} kg</strong><br>
+<small>{{ previous.recorded_at|localtime }} · {{ previous.source }}{% if previous.kind == 'simulation' %} · Simulation{% endif %}</small>
+{% if previous.calculated %}<br><small>No previous gross scale reading. This total uses the net beans and tare recorded at receiving.</small>{% endif %}
+{% else %}No previous gross weighing recorded for this container.{% endif %}</p>{% endif %}
 <label>Gross container + beans (kg)<input name="gross_{{ row.stream }}" value="{{ row.gross_value }}" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,6})?" required placeholder="0.000" data-weigh-gross data-predicted-net="{{ row.predicted_net_mg if row.predicted_net_mg is not none else '' }}" data-known-tare="{{ row.container.tare_mg if row.container.tare_mg is not none else '' }}"></label>
 <p data-net-weight class="muted">Net bean mass will be calculated from gross − tare.</p>
 <label class="check"><input name="weighed_{{ row.stream }}" type="checkbox" required data-weigh-confirm>I confirm this final container weight{% if environment == 'simulation' %}, or simulated weighing{% endif %}, after feeding stopped and all in-flight beans were accounted for.</label>

@@ -163,6 +163,22 @@ def release_prepared_claims(session, operation):
     session.flush()
 
 
+def cancel_unstarted_sorting(session, user, operation):
+    from .models import MachineJob
+    if operation.status == "cancelled" and session.scalar(
+            select(Audit.id).filter_by(operation_id=operation.id, action="job_deleted")):
+        return
+    require_unstarted_sorting(session, operation)
+    before = prepared_snapshot(session, operation)
+    release_prepared_claims(session, operation)
+    operation.status = "cancelled"
+    machine = session.get(MachineJob, operation.id)
+    if machine:
+        machine.state = "cancelled"
+    audit(session, user, "job_deleted", {"before": before, "confirmed_unstarted": True,
+          "reason": "Sorting job cancelled before Start; all reservations released"}, operation)
+
+
 def measure(session, operation, role, amount, evidence, user, environment):
     kind = evidence.get("kind")
     allowed = {"simulation"} if environment == "simulation" else {"direct_measurement", "operator_declaration", "supplier_declaration"}
@@ -604,12 +620,14 @@ class Workflow:
             return operation_id
 
     def _prepare_sorting(self, s, user, data):
-        from .sorting_modes import is_machine_recipe
+        from .sorting_modes import is_machine_recipe, SELECT_ALL
         machine = is_machine_recipe(get(s, Version, data["recipe_id"]).data)
+        if data.get("live_cutoff") and (not machine or not data.get("cutoff_rule")):
+            raise DomainError("Choose a live cutoff recipe and enter its cutoff")
         if machine and not data.get("machine"):
-            raise DomainError("Choose machine settings, recording mode and duration for All Pass-through")
+            raise DomainError("Choose machine settings, recording mode and duration for the live sorter")
         if data.get("machine") and not machine:
-            raise DomainError("Machine execution requires the All Pass-through recipe")
+            raise DomainError("Machine execution requires a machine recipe")
         source = get(s, Portion, data["portion_id"])
         from .models import ProductLot
         if s.scalar(select(ProductLot.id).filter_by(portion_id=source.id)):
@@ -625,7 +643,7 @@ class Workflow:
             raise DomainError("Confirm both destinations and any existing contents are ready to receive beans")
         selected, passed = data.get("selected_id") or None, data.get("pass_through_id")
         from .sorting_modes import is_hopper_recipe
-        hopper = is_hopper_recipe(get(s, Version, data["recipe_id"]).data)
+        hopper = is_hopper_recipe(get(s, Version, data["recipe_id"]).data) and not data.get("live_cutoff")
         if hopper and selected:
             raise DomainError("Hopper emptying has no Selected container")
         if not hopper and len({assignment.container_id, selected, passed}) != 3:
@@ -648,6 +666,13 @@ class Workflow:
         from .references import retired_recipe_ids
         if recipe.id in retired_recipe_ids(s):
             raise DomainError("This recipe is retired; choose a current sorting recipe")
+        if recipe.data.get("job_cutoff"):
+            raise DomainError("Choose a recipe template and enter this job’s cutoff")
+        if "cutoff_rule" in data:
+            from .job_cutoffs import pin
+            recipe = pin(s, user, recipe, data)
+        elif data.get("cutoff_value") or data.get("cutoff_profile_id"):
+            raise DomainError("Choose a per-job cutoff recipe first")
         source_population = None
         dataset = None
         if recipe.data.get("schema") == "beanosort-reference-recipe/v1":
@@ -658,12 +683,14 @@ class Workflow:
             from .population_sources import source_snapshot
             source_population = source_snapshot(s, source, dataset, simulation or current_settings(s), planned)
         station = get(s, Station, data["station_id"])
+        if (recipe.data.get("job_cutoff") or recipe.data.get("operation_mode") == SELECT_ALL) and machine != (station.kind == "machine"):
+            raise DomainError("Choose the live sorter for a machine preview or a simulation station for simulated selection")
         method = "simulated" if self.db.environment == "simulation" else "manual"
         if method not in station.capabilities.get("execution_methods", []):
             raise DomainError("Station does not support this execution method")
         operation = Operation(id=identity("op"), kind="sorting", status="prepared", execution_method=method,
             station_id=station.id, operator_id=user.id, planned_mg=planned, boundary_mg=amount,
-            recipe_id=data["recipe_id"], capture_model_id=capture_id, policy_id=data["policy_id"])
+            recipe_id=recipe.id, capture_model_id=capture_id, policy_id=data["policy_id"])
         s.add(operation)
         s.flush()
         if source_population:
@@ -674,8 +701,19 @@ class Workflow:
         if machine:
             from .models import MachineJob
             spec = data["machine"]
+            manifest = {**spec["request"], "start_paused": True}
+            if data.get("live_cutoff"):
+                manifest.update(recipe="live_cutoff_v1", cutoff=recipe.data["job_cutoff"], cutoff_recipe_id=recipe.id)
+            elif recipe.data.get("operation_mode") == SELECT_ALL:
+                if (manifest.get("recipe") != SELECT_ALL or manifest.get("source") != "live"
+                        or any(key in manifest for key in ("cutoff", "selection_preview", "measurement_profile"))):
+                    raise DomainError("Select All requires a live nozzle-tuning manifest without a cutoff")
+            elif manifest.get("recipe") != "all_pass_through" or "cutoff" in manifest:
+                raise DomainError("Machine manifest differs from the prepared recipe")
+            elif recipe.data.get("job_cutoff"):
+                manifest.update(selection_preview=recipe.data["job_cutoff"],preview_recipe_id=recipe.id)
             s.add(MachineJob(operation_id=operation.id, remote_id=spec["remote_id"], endpoint=spec["endpoint"],
-                             request={**spec["request"],"start_paused":True}, state="prepared", cursor=0, status={}))
+                             request=manifest,state="prepared",cursor=0,status={}))
         s.add(Input(operation_id=operation.id, portion_id=source.id, mass_mg=amount))
         s.add(Reservation(id=identity("reservation"), operation_id=operation.id, portion_id=source.id, mass_mg=amount))
         for stream, container_id in (("selected", selected), ("pass_through", passed)):
@@ -709,6 +747,10 @@ class Workflow:
             replacement_id = self._prepare_sorting(s, user, data)
             replacement = get(s, Operation, replacement_id)
             operation.status = "cancelled"
+            from .models import MachineJob
+            prior_machine = s.get(MachineJob, operation.id)
+            if prior_machine:
+                prior_machine.state = "cancelled"
             audit(s, user, "job_replaced", {"replacement_id": replacement_id, "before": before,
                 "after": prepared_snapshot(s, replacement), "confirmed_unstarted": True,
                 "reason": "Prepared job corrected before execution"}, operation)
@@ -726,19 +768,27 @@ class Workflow:
             if old:
                 return old
             operation = get(s, Operation, operation_id)
-            require_unstarted_sorting(s, operation)
             if confirm_unstarted is not True:
                 raise DomainError("Confirm this job has not run and no material has been processed")
-            before = prepared_snapshot(s, operation)
-            release_prepared_claims(s, operation)
-            operation.status = "cancelled"
-            from .models import MachineJob
-            machine = s.get(MachineJob, operation.id)
-            if machine: machine.state = "cancelled"
-            audit(s, user, "job_deleted", {"before": before, "confirmed_unstarted": True,
-                "reason": "Prepared sorting job deleted before execution; all reservations released"}, operation)
+            cancel_unstarted_sorting(s, user, operation)
             remember(s, key, payload, operation.id)
             return operation.id
+
+    def cancel_pending_preparation(self, user_id, submission_key, original_id):
+        """Cancel a signed form submission whether its save commits before or after this request."""
+        intent = {"command": "cancel_pending_preparation", "operator": user_id, "original_id": original_id}
+        with self.db.write() as s:
+            user = get(s, User, user_id)
+            require_role(user, "operator", "supervisor", "admin")
+            saved = s.get(Command, submission_key)
+            if saved and saved.digest == digest(intent):
+                return
+            operation_id = saved.result_id if saved else original_id
+            if operation_id:
+                cancel_unstarted_sorting(s, user, get(s, Operation, operation_id))
+            if not saved:
+                # Claim this exact save key so a delayed request cannot reserve stock afterwards.
+                remember(s, submission_key, intent, operation_id or "cancelled")
 
     def start(self, user_id, operation_id, *, seed="42", count=None, source_run_id=None):
         with self.db.write() as s:

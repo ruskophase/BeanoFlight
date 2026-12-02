@@ -3,10 +3,65 @@
 QA_URL, QA_EVIDENCE_PATH and QA_PASSWORD select an existing/read-only preview.
 """
 import json
+import math
 import os
+import re
 from pathlib import Path
 from urllib.parse import parse_qs,urlsplit
 from playwright.sync_api import sync_playwright,expect
+
+
+def check_scale_on_toggle(page):
+    chart = page.locator('[data-population-chart=lab_l]')
+    chart.locator('path').first.wait_for()
+    report = json.loads(page.locator('#population-data').text_content())
+    basis = page.locator('[data-population-basis]').input_value()
+    scale = page.locator('[data-population-scale]')
+    tooltip = page.locator('[data-chart-tooltip]')
+    for toggle in page.locator('[data-population-toggle]').all():
+        toggle.set_checked(toggle.get_attribute('data-population-toggle') == 'input')
+    check = page.locator('[data-population-toggle=pass_through]')
+    titles = {key: page.locator('[data-inspector-population] option[value='+key+']').inner_text()
+              for key in ('input', 'pass_through')}
+    pop = report['populations'][basis+'_pass_through']
+    hist = list(map(float, pop['histograms']['lab_l']))
+    bucket = max(range(len(hist)), key=hist.__getitem__)
+    assert hist[bucket] > 0
+    chart.focus()
+    chart.press('ArrowLeft')
+    for _ in range(bucket):
+        chart.press('ArrowRight')
+
+    # Keep the pointer away from the chart. Its last interval should update
+    # even if the operator only touches the scale and legend afterwards.
+    for mode in ('count', 'percent'):
+        scale.select_option(mode)
+        check.press('Space')
+        expect(check).to_be_checked()
+        ticks = chart.locator('text[text-anchor=end]').all_text_contents()
+        assert all(t.endswith('%') == (mode == 'percent') for t in ticks)
+        top_value = float(ticks[-1].rstrip('%').replace(',', ''))
+        grid = chart.locator('line').all()
+        bottom, top = (float(grid[i].get_attribute('y1')) for i in (0, 4))
+        label = scale.locator('option:checked').inner_text()
+        expect(chart.get_by_text(label, exact=True)).to_have_count(1)
+        for key in ('input', 'pass_through'):
+            data = report['populations']['input'] if key == 'input' else pop
+            values = list(map(float, data['histograms']['lab_l']))
+            if mode == 'percent':
+                values = [100*v/float(data['count']) for v in values]
+            path = chart.locator('path[data-population-series='+key+']').get_attribute('d')
+            heights = re.findall(r'[ML][^, ]+,([^ ]+)', path)[::2]
+            assert len(heights) == len(values)
+            for height, value in zip(heights, values):
+                plotted = (bottom-float(height))/(bottom-top)*top_value
+                assert math.isclose(plotted, value, abs_tol=0.00051), (mode, key, plotted, value)
+            formatted = page.evaluate('v=>v.toLocaleString(undefined,{maximumFractionDigits:3})', values[bucket])
+            expect(tooltip).to_contain_text(titles[key]+' '+formatted+('%' if mode == 'percent' else ''))
+        expect(tooltip).to_contain_text(label)
+        check.press('Space')
+        expect(check).not_to_be_checked()
+        expect(tooltip).not_to_contain_text(titles['pass_through'])
 
 
 def main():
@@ -20,6 +75,7 @@ def main():
         page.goto(url+path);page.wait_for_selector('[data-population-chart] path')
         original_url=page.url;original=json.loads(page.locator('#population-data').text_content())
         original_charts=page.locator('[data-population-chart]').count();feature='lab_l'
+        focused_url=page.locator('[data-chart-link=lab_l]').evaluate('a=>a.href')
         for t in page.locator('[data-population-toggle]').all():
             t.set_checked(t.get_attribute('data-population-toggle')=='pass_through')
         page.locator('[data-population-scale]').select_option('count')
@@ -81,6 +137,9 @@ def main():
         expect(page.locator('[data-population-toggle=input]')).not_to_be_checked()
         page.wait_for_function("document.querySelector('[data-population-inspector]').getAttribute('aria-busy')==='false'")
         assert json.loads(page.locator('#population-data').text_content())==original
+        for target in (original_url, focused_url):
+            page.goto(target)
+            check_scale_on_toggle(page)
         assert not errors,errors
         assert [(m,u) for m,u in requests if m!='GET']==[('POST',url+'/login')]
         browser.close()

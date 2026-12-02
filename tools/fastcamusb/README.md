@@ -52,6 +52,28 @@ Older runs have no retroactively fabricated telemetry.
 
 ## Install and rollback
 
+### Scheduled camera sessions on the Pi
+
+The standalone listener imports `JobCameraController` for BeanoSort jobs.
+With the camera idle and the Pi desktop logged in, copy `job_camera.py` to
+the FastCamUSB application directory. Apply `job-session.patch` there once
+(`patch --forward -p0 < /path/to/job-session.patch`) and restart the
+`fastcamusb.service` user service. This extension uses the installed recorder,
+native capture program and GTK client. It requires Linux pidfds and `fuser`.
+To roll back, restore the original import in `remote_server.py` and restart
+the idle listener alongside a matching machine-job service and controller bridge.
+
+A scheduled open validates all settings, closes local FastCamUSB clients
+connected to the default listener, finalizes any active writer, releases the
+old reader and opens the job camera plus the Pi desktop window. The GUI
+reports readiness only after GTK shows it. Preview controls govern image
+display. A close carries its job identity so a delayed close cannot shut down
+a newer session. An unexpected application holding the device is identified
+by name and PID. The service handles its own readers and same-user FastCamUSB
+readers without terminating other applications.
+
+### Recorder installation
+
 Copy this directory to the Pi. While the listener confirms camera/recording/arming/
 finishing are all false, run:
 

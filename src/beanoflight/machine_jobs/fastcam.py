@@ -4,10 +4,36 @@ import math
 import threading
 import time
 from urllib.request import Request,build_opener,ProxyHandler,HTTPRedirectHandler
+from urllib.error import HTTPError
 
 SETTINGS=('device','width','fps','exposure_ms','preview_fps','output_folder','external_trigger',
           'disable_preview','disable_preview_during_recording')
 TRIGGER=('mode','multiplier','fixed_frequency_hz','pulse_us','illumination')
+FLASH_TIMING=('flash_delay_us','flash_spacing_us')
+REGULAR_OFFSET='alternate_offset_us'
+CAMERAS_180={'frame_rate_hz':60,'trigger_low_us':50,'strobe_lead_us':200,'strobe_lag_us':1}
+PRESET_180={
+    'job_seconds':60,'start_seconds':10,'end_seconds':40,
+    'settings':{'width':1280,'fps':180,'exposure_ms':0.066,'external_trigger':True,
+                'disable_preview_during_recording':True},
+    'trigger':{'mode':'multiple','multiplier':3,'pulse_us':750,'illumination':True,
+               'flash_delay_us':800,'flash_spacing_us':550,REGULAR_OFFSET:0},
+}
+
+
+def sorter_bundle_180(base,base_id):
+    """Set the 3× recording cadence and keep the source bundle's stereo illumination."""
+    if base.get('controller_board')!='esp32-s3-rev-b':
+        return None
+    cameras=base['cameras']
+    timing={**CAMERAS_180,**cameras,'frame_rate_hz':CAMERAS_180['frame_rate_hz'],
+            'trigger_low_us':CAMERAS_180['trigger_low_us']}
+    if cameras==timing:
+        return base
+    bundle={k:v for k,v in base.items() if k not in ('reference_run','reference_run_note','reference_validation','saved_date')}
+    return {**bundle,'name':base['name']+' · FastCam 180','derived_from':base['name'],
+            'derived_from_settings_sha256':base_id,'cameras':timing,
+            'status':'60 Hz stereo with 180 Hz FastCam timing. Sorting settings inherited from the source bundle.'}
 
 
 def number(value,low,high,name,*,integer=False):
@@ -27,7 +53,7 @@ def validate(plan,duration,source,cameras=None):
     settings=plan.get('settings')
     if not isinstance(settings,dict) or set(settings)!=set(SETTINGS):raise ValueError('Incomplete FastCamUSB settings')
     if settings['width'] not in (640,1280):raise ValueError('Invalid FastCamUSB resolution')
-    for name,low,high,integer in [('fps',1,200,False),('exposure_ms',.1,100,False),('preview_fps',1,60,True)]:
+    for name,low,high,integer in [('fps',1,200,False),('exposure_ms',.05,100,False),('preview_fps',1,60,True)]:
         number(settings[name],low,high,name,integer=integer)
     if settings['device'] is not None and (not isinstance(settings['device'],str) or len(settings['device'])>4096):
         raise ValueError('Invalid FastCamUSB device')
@@ -37,17 +63,29 @@ def validate(plan,duration,source,cameras=None):
         if type(settings[name]) is not bool:raise ValueError('Invalid FastCamUSB '+name)
     if settings['external_trigger']:
         trigger=plan.get('trigger')
-        if not isinstance(trigger,dict) or set(trigger)!=set(TRIGGER):raise ValueError('Pin the GPIO33 trigger settings')
+        if not isinstance(trigger,dict) or not set(TRIGGER)<=set(trigger)<=set((*TRIGGER,*FLASH_TIMING,REGULAR_OFFSET)):raise ValueError('Pin the external trigger settings')
+        if REGULAR_OFFSET in trigger:number(trigger[REGULAR_OFFSET],0,0,'regular trigger offset',integer=True)
         if trigger['mode'] not in ('multiple','fixed') or type(trigger['illumination']) is not bool:
             raise ValueError('Invalid FastCamUSB trigger mode')
         number(trigger['multiplier'],1,16,'trigger multiplier',integer=True)
         number(trigger['fixed_frequency_hz'],1,199.999,'fixed trigger rate')
         number(trigger['pulse_us'],1,1_000_000,'trigger pulse',integer=True)
+        for key in FLASH_TIMING:
+            if key in trigger:number(trigger[key],0,1_000_000,key,integer=True)
+        if 'flash_spacing_us' in trigger and 'flash_delay_us' not in trigger:raise ValueError('Pin the FastCamUSB flash delay with its spacing')
         if trigger['mode']=='fixed' and trigger['illumination']:raise ValueError('Shared illumination requires a multiple trigger rate')
         if cameras:
             period=round(1_000_000/cameras['frame_rate_hz'])
             slot=period//trigger['multiplier'] if trigger['mode']=='multiple' else round(1_000_000/trigger['fixed_frequency_hz'])
             width=cameras['strobe_lead_us']+max(cameras['trigger_low_us'],trigger['pulse_us'])+cameras['strobe_lag_us']
+            if 'flash_delay_us' in trigger:
+                width=cameras['strobe_lead_us']+cameras['trigger_low_us']+cameras['strobe_lag_us']
+                pulse_end=trigger['pulse_us']+(0 if trigger['illumination'] else cameras['strobe_lead_us'])
+                if pulse_end>=slot or trigger['illumination'] and trigger['flash_delay_us']>=slot:
+                    raise ValueError('FastCamUSB trigger width and flash delay must fit the interval')
+                spacing=trigger.get('flash_spacing_us',0)
+                if trigger['illumination'] and trigger['multiplier']>1 and spacing and (width<3 or spacing<width//2+width//3 or spacing+width>=slot):
+                    raise ValueError('FastCamUSB flash spacing does not fit the interval')
             if slot<=5000 or width>=slot:raise ValueError('FastCamUSB trigger pulses must fit and remain below 200 Hz')
 
 
@@ -62,7 +100,13 @@ class CameraHTTP:
     def request(self,path,body=None):
         data=None if body is None else json.dumps({'client_id':self.client_id,**body},allow_nan=False).encode()
         request=Request(self.url+'/api/'+path,data,{'Content-Type':'application/json'})
-        with self.opener.open(request,timeout=12 if body is not None else 3) as response:
+        timeout=40 if path=='fastcam/job/open' else 12 if body is not None else 3
+        try:response=self.opener.open(request,timeout=timeout)
+        except HTTPError as exc:
+            try:detail=json.loads(exc.read(8192)).get('detail') or str(exc)
+            except (ValueError,AttributeError):detail=str(exc)
+            raise RuntimeError(str(detail)) from exc
+        with response:
             raw=response.read(256*1024+1)
             if len(raw)>256*1024:raise RuntimeError('FastCamUSB response exceeds the supported limit')
             result=json.loads(raw)
@@ -84,7 +128,9 @@ def defaults(controller_url):
     client=CameraHTTP(controller_url);camera=client.request('fastcam/status');state=client.request('state')
     settings={key:camera['settings'][key] for key in SETTINGS};settings['external_trigger']=True
     high=state.get('high_speed',{})
-    return {'settings':settings,'trigger':{key:high.get(key) for key in TRIGGER},
+    supported=bool(high.get('available')) and all(high.get(k) is not None for k in (*FLASH_TIMING,REGULAR_OFFSET))
+    return {'settings':settings,'trigger':{key:high[key] for key in TRIGGER+FLASH_TIMING if key in high},
+        'preset_180':PRESET_180 if supported else None,
         'trigger_available':bool(high.get('available')),'source':'Current Waveform Generator / FastCamUSB listener settings',
         'read_at':time.time(),'listener_url':camera.get('listener_url')}
 
@@ -104,7 +150,7 @@ class ScheduledCapture:
     def observe(self,status):
         keep={k:status[k] for k in ('camera_running','camera_ready','armed','recording','finishing','recorded_frames',
             'video_path','timestamp_path','capture_fps','stream_fps','sequence_gaps','invalid','error','settings',
-            'recorder','recorder_policy') if k in status}
+            'recorder','recorder_policy','job_session') if k in status}
         with self.lock:
             previous=self.data.get('camera_report',{})
             for key in ('video_path','timestamp_path'):
@@ -131,7 +177,7 @@ class ScheduledCapture:
             self.monitor_stop.wait(self.monitor_interval)
     def prepare(self):
         self.thread.start()
-        if not self.ready.wait(25):self.request_stop();raise RuntimeError('FastCamUSB preparation timed out before feeding')
+        if not self.ready.wait(65):self.request_stop();raise RuntimeError('FastCamUSB preparation timed out before feeding')
         if self.snapshot()['error']:raise RuntimeError('FastCamUSB preparation failed: '+self.snapshot()['error'])
         if self.stop.is_set():raise RuntimeError('FastCamUSB preparation was cancelled before feeding')
     def begin(self,origin):
@@ -159,24 +205,33 @@ class ScheduledCapture:
     def _work(self):
         recording=False;error=None;ended_early=False
         try:
-            status=self.client.request('fastcam/status')
-            if any(status.get(k) for k in ('camera_running','recording','armed','finishing')):
-                raise RuntimeError('FastCamUSB is already in use; this job did not take over the existing session')
-            applied=self.client.request('fastcam/settings',self.plan['settings']);self.observe(applied)
-            if any(applied.get('settings',{}).get(key)!=value for key,value in self.plan['settings'].items()):
-                raise RuntimeError('FastCamUSB did not confirm the requested camera settings')
             if self.plan['settings']['external_trigger']:
                 high=self.client.request('state').get('high_speed',{})
-                if not high.get('available') or high.get('enabled') or any(high.get(key)!=value for key,value in self.plan['trigger'].items()):
-                    raise RuntimeError('Controller did not confirm the pinned GPIO33 trigger settings')
-                self.update('preparing',trigger_report={key:high.get(key) for key in (*TRIGGER,'frequency_hz','enabled')})
+                requested=self.plan['trigger']
+                # HIGH SET programs only the rate for the selected mode.
+                inactive='fixed_frequency_hz' if requested['mode']=='multiple' else 'multiplier'
+                if not high.get('available') or high.get('enabled') or any(high.get(key)!=value for key,value in requested.items() if key!=inactive):
+                    raise RuntimeError('Controller did not confirm the pinned external trigger settings')
+                self.update('preparing',trigger_report={key:high[key] for key in (*TRIGGER,*FLASH_TIMING,REGULAR_OFFSET,'frequency_hz','enabled') if key in high})
             if self.stop.is_set():return
-            self.owned=True;self.command('start')  # An uncertain reply still requires cleanup, never a retry.
-            deadline=self.clock()+10
+            self.owned=True  # A lost acknowledgement still requires a scoped close.
+            applied=self.client.request('fastcam/job/open',self.plan['settings'])
+            self.observe(applied)
+            if any(applied.get('settings',{}).get(key)!=value for key,value in self.plan['settings'].items()):
+                raise RuntimeError('FastCamUSB did not confirm the requested camera settings')
+            session=applied.get('job_session',{})
+            if session.get('id')!=self.client.client_id:
+                raise RuntimeError('FastCamUSB did not confirm the scheduled job session')
+            self.update('preparing',camera_handoff=session.get('handoff'))
+            deadline=self.clock()+15
             while not self.stop.is_set():
                 status=self.client.request('fastcam/status');self.observe(status)
-                if status.get('camera_ready'):break
-                if status.get('error') or self.clock()>=deadline:raise RuntimeError(status.get('error') or 'FastCamUSB was not ready')
+                session=status.get('job_session',{})
+                if session.get('id')!=self.client.client_id or session.get('desktop')=='closed':
+                    raise RuntimeError('FastCamUSB desktop closed before feeding. Check the Raspberry Pi graphical session.')
+                if status.get('error'):raise RuntimeError(status['error'])
+                if status.get('camera_ready') and session.get('desktop')=='open':break
+                if self.clock()>=deadline:raise RuntimeError('FastCamUSB camera and Pi desktop did not become ready before feeding')
                 self.stop.wait(.1)
             self.update('waiting');self.ready.set()
             while not self.go.wait(.1):
@@ -213,8 +268,13 @@ class ScheduledCapture:
                 except Exception as exc:error=error or str(exc)
             if self.owned:
                 try:
-                    status=self.command('stop_camera')
-                    if any(status.get(k) for k in ('camera_running','recording','armed','finishing')):raise RuntimeError('Camera shutdown is unconfirmed')
+                    status=self.client.request('fastcam/job/close',{})
+                    session=status.get('job_session',{})
+                    if session.get('id')==self.client.client_id:raise RuntimeError('FastCamUSB job shutdown is unconfirmed')
+                    if not session.get('id'):
+                        self.observe(status)
+                        if any(status.get(k) for k in ('camera_running','recording','armed','finishing')) or session.get('desktop')!='closed':
+                            raise RuntimeError('FastCamUSB camera or desktop shutdown is unconfirmed')
                 except Exception as exc:error=error or str(exc)
             if self.monitor_thread:self.monitor_thread.join(3.5)
             evidence=self.snapshot();error=error or evidence.get('recording_error')

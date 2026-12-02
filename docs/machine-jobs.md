@@ -54,7 +54,7 @@ Requested times/settings, reported configuration, activation/stop acknowledgemen
 early termination, errors and AVI/CSV paths are journalled. A startup failure
 prevents feeding; later auxiliary failures are displayed without inventing a new
 sorter-stop policy. Lost activation replies are not retried, and service restart
-does not restart the timer. An existing unmanaged camera session is not taken over.
+does not restart the timer. The Pi finalizes the previous FastCamUSB recording, closes existing local FastCamUSB clients, and opens a fresh reader and desktop window for the scheduled job. The window opens with preview on or off and closes when the recording ends.
 The Pi listener has no hardware failsafe; unreachable shutdown remains unconfirmed.
 USB recordings stay on the Pi and are separate from tracked-bean stereo crops.
 

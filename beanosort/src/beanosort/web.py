@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
+from . import job_cutoffs
 from .auth import require_role, verify_password
 from .capture import CAPTURE_DEFAULT, expected_profile, fixture_particle
 from .config import Settings
@@ -60,6 +61,7 @@ def create_app(settings=None):
                        same_site="lax", https_only=settings.secure_cookies, max_age=8 * 60 * 60)
     app.mount("/static", StaticFiles(directory=root / "static"), name="static")
     templates = Jinja2Templates(directory=root / "templates")
+    preparation_signer = URLSafeTimedSerializer(settings.secret, salt="sorting-preparation-cancel")
     templates.env.filters["kg"] = kg
     templates.env.filters["kg3"] = kg3
     templates.env.filters["integer"] = lambda value: format(int(value), ",")
@@ -110,6 +112,7 @@ def create_app(settings=None):
         return templates.TemplateResponse(request=request, name=name, context={
             "request": request, "user": user, "environment": settings.environment,
             "csrf": request.session["csrf"], "timezone": settings.timezone,
+            "preparation_ticket": lambda key, original: preparation_signer.dumps([user.id, key, original]),
             "stale_seconds": settings.station_stale_seconds, "locations_enabled": True,
             "container_move_enabled": True, "location_delete_enabled": True, "recipes_enabled": True,
             "container_weighing_enabled": True, "portion_description": portion_description,
@@ -216,6 +219,7 @@ def create_app(settings=None):
                 age = age_seconds(station.last_received_at)
                 stations.append({"station": station, "age": age, "fresh": age is not None and age < settings.station_stale_seconds})
             return render(request, "stock.html", db_session=s, user=user, stock=stock, jobs=jobs, stations=stations,pending_collections=pending_collections,
+                          preparation_cancelled=request.session.pop("preparation_cancelled", False),
                           available_mg=sum(x["available"] for x in stock), held_mg=sum(x["mass"] for x in stock if x["portion"].quality == "held"))
 
     @app.get("/locations", response_class=HTMLResponse)
@@ -459,9 +463,17 @@ def create_app(settings=None):
                 destination_contents[container.id] = {"mass_mg":balance(s,assigned.portion_id) if assigned else 0,
                                                        "portion_id":assigned.portion_id if assigned else None}
         simulation = current_settings(s) if operation is None else s.get(SimulationSettings, selected.get("simulation_settings_id")) if selected.get("simulation_settings_id") else None
-        return {"portions": portions, "containers": containers, "destination_contents":destination_contents, "stations": stations,
-                "versions": sorted((v for v in s.scalars(select(Version).order_by(Version.version.desc())) if v.id not in retired),
-                                   key=lambda v: v.data.get("schema") != "beanosort-reference-recipe/v1"),
+        versions = sorted((v for v in s.scalars(select(Version).order_by(Version.version.desc()))
+                           if v.id not in retired and not v.data.get("job_cutoff")),
+                          key=lambda v: v.data.get("schema") != "beanosort-reference-recipe/v1")
+        if operation:
+            pinned = get(s, Version, operation.recipe_id).data.get("job_cutoff")
+            if pinned:
+                choice = f"live-cutoff:{pinned['rule']}:{pinned['base_recipe_id']}" if pinned.get("execution") == "live_valves" else ""
+                selected.update(recipe_id=choice,cutoff_value=pinned['value'] if choice else "")
+        return {"cutoff_options":job_cutoffs.choices(versions, machine.enabled, settings.environment),
+                "portions": portions, "containers": containers, "destination_contents":destination_contents, "stations": stations,
+                "versions": versions,
                 "simulation": simulation_view(s, simulation), "editing": operation, "selected": selected,
                 "planned_mass": kg(operation.planned_mg) if operation else "",
                 "retired_recipe": bool(operation and operation.recipe_id in retired)}
@@ -478,7 +490,9 @@ def create_app(settings=None):
             if recipe_id:
                 from .references import retired_recipe_ids
                 if recipe_id in retired_recipe_ids(s): raise DomainError("This recipe is retired; choose a current sorting recipe")
-                if get(s, Version, recipe_id).kind != "recipe": raise DomainError("Choose a sorting recipe")
+                if recipe_id not in {row["value"] for row in context["cutoff_options"]} and not any(
+                        v.id == recipe_id and v.kind == "recipe" for v in context["versions"]):
+                    raise DomainError("Choose an available sorting recipe")
                 context["selected"]["recipe_id"] = recipe_id
             return render(request, "prepare.html", db_session=s, user=user, **context, **machine_context)
 
@@ -513,8 +527,10 @@ def create_app(settings=None):
         user = user_for(request)
         with db.read() as s:
             retired = retired_recipe_ids(s)
-            return render(request, "recipes.html", db_session=s, user=user,
-                          recipes=[v for v in s.scalars(select(Version).filter_by(kind="recipe").order_by(Version.created_at.desc())) if v.id not in retired],
+            recipes = [v for v in s.scalars(select(Version).filter_by(kind="recipe").order_by(Version.created_at.desc()))
+                       if v.id not in retired and not v.data.get("job_cutoff")]
+            return render(request, "recipes.html", db_session=s, user=user, recipes=recipes,
+                          cutoff_options=job_cutoffs.choices(recipes, machine.enabled, settings.environment),
                           datasets=list(s.scalars(select(ReferenceDataset).order_by(ReferenceDataset.created_at.desc()))), metrics=METRICS)
 
     @app.post("/recipes")
@@ -642,6 +658,24 @@ def create_app(settings=None):
             return JSONResponse(inspect_population(s, dataset, recipe.data, get(s, Version, operation.capture_model_id).data,
                 feature=feature, bucket=bucket, population=population, basis=basis, page=page, run_id=run.id,sort_collection=sort_collection), headers={"Cache-Control": "no-store"})
 
+    @app.get("/portions/{key}/cutoff-preview")
+    def cutoff_preview(request: Request, key: str, rule: str, value: str = ""):
+        user_for(request)
+        with db.read() as s:
+            return JSONResponse(job_cutoffs.source_preview(s,key,rule,value), headers={"Cache-Control":"no-store"})
+
+    @app.get("/jobs/{key}/cutoff-results", response_class=HTMLResponse)
+    def cutoff_results(request: Request, key: str):
+        from .models import MachineJob
+        user = user_for(request)
+        with db.read() as s:
+            job = get(s, MachineJob, key)
+            cutoff = job.request.get("selection_preview")
+            if not cutoff:
+                raise DomainError("This job has no pinned valves-off cutoff preview")
+            return render(request, "cutoff_results.html", user=user, job=job, cutoff=cutoff,
+                          title=job_cutoffs.RULES[cutoff["rule"]][0], counts=job_cutoffs.timing_preview(s,key,cutoff))
+
     @app.get("/jobs/{key}/edit", response_class=HTMLResponse)
     def edit_prepared_page(request: Request, key: str):
         user = user_for(request)
@@ -698,23 +732,47 @@ def create_app(settings=None):
         with db.read() as s:operation_id=get(s,SortingCollection,key).operation_id
         return redirect("/jobs/"+operation_id+"#"+key)
 
-    @app.post("/jobs")
-    async def prepare(request: Request):
-        user = user_for(request)
-        data = await form(request)
+    async def preparation_payload(data):
         payload = {k: data.get(k, "") for k in ("portion_id", "planned_mass", "station_id", "selected_id", "pass_through_id", "recipe_id", "policy_id")}
         for field in ("capture_model_id", "simulation_settings_id"):
             if data.get(field):
                 payload[field] = data[field]
+        job_cutoffs.decode_choice(payload)
+        for field in ("cutoff_value", "cutoff_profile_id"):
+            if data.get(field):
+                payload[field] = data[field]
         payload["ready"] = data.get("ready") == "on"
-        from .sorting_modes import is_machine_recipe
+        from .sorting_modes import is_machine_recipe, SELECT_ALL
         with db.read() as s:
-            use_machine = is_machine_recipe(get(s, Version, payload["recipe_id"]).data)
-        if use_machine:
-            payload["selected_id"] = None
-            payload["machine"] = await run_in_threadpool(machine.prepare_manifest, data)
+            recipe_data = get(s, Version, payload["recipe_id"]).data
+        if is_machine_recipe(recipe_data):
+            select_all = recipe_data.get("operation_mode") == SELECT_ALL
+            if not select_all and not payload.get("live_cutoff"):
+                payload["selected_id"] = None
+            payload["machine"] = await run_in_threadpool(machine.prepare_manifest, {**data,"live_cutoff":payload.get("live_cutoff",False),"select_all":select_all})
+        return payload
+
+    @app.post("/jobs")
+    async def prepare(request: Request):
+        user = user_for(request)
+        data = await form(request)
+        payload = await preparation_payload(data)
         key = await run_in_threadpool(workflow.prepare, user.id, data["key"], payload)
         return redirect("/jobs/" + key)
+
+    @app.post("/jobs/cancel-preparation")
+    async def cancel_pending_preparation(request: Request):
+        user = user_for(request)
+        data = await form(request)
+        try:
+            owner, submission_key, original_id = preparation_signer.loads(data.get("preparation_ticket", ""))
+        except BadSignature:
+            raise DomainError("Invalid preparation reference; reopen the job from Stock & jobs") from None
+        if owner != user.id:
+            raise DomainError("This preparation form belongs to another operator")
+        await run_in_threadpool(workflow.cancel_pending_preparation, user.id, submission_key, original_id)
+        request.session["preparation_cancelled"] = True
+        return redirect("/")
 
     @app.get("/jobs/{key}", response_class=HTMLResponse)
     def job(request: Request, key: str):
@@ -743,12 +801,15 @@ def create_app(settings=None):
             segment=current(s,op);collection_rows=collection_view_rows(s,op)
             if segment:
                 destinations=[{"stream":row["collection"].stream,"container":row["container"]} for row in collection_rows if row["open"]]
-            return render(request, "job.html", db_session=s, user=user, op=op, run=run, machine_job=machine_job, source=portion_view(s, get(s, Portion, source.portion_id)),
+            recipe = get(s, Version, op.recipe_id)
+            source_profile_id = recipe.data.get("job_cutoff", {}).get("source_profile_id")
+            source_evidence = job_cutoffs.evidence_url(s, get(s, Profile, source_profile_id)) if source_profile_id else None
+            return render(request, "job.html", cutoff_source_url=source_evidence, db_session=s, user=user, op=op, run=run, machine_job=machine_job, source=portion_view(s, get(s, Portion, source.portion_id)),
                           outputs=outputs, destinations=destinations, profile=profile, station=get(s, Station, op.station_id),
                           station_fresh=bool(get(s, Station, op.station_id).last_received_at and
                               (datetime.now(timezone.utc) - datetime.fromisoformat(get(s, Station, op.station_id).last_received_at)).total_seconds() < settings.station_stale_seconds),
                           station_age=age_seconds(get(s, Station, op.station_id).last_received_at),
-                          recipe=get(s, Version, op.recipe_id), recipe_retired=op.recipe_id in retired_recipe_ids(s), policy=get(s, Version, op.policy_id),
+                          recipe=recipe, recipe_retired=op.recipe_id in retired_recipe_ids(s), policy=get(s, Version, op.policy_id),
                           recon=effective_reconciliation(s, op),
                           count_estimate=None if machine_job else assumption.data if assumption else population_input.data.get("count_basis") if population_input else None,
                           population_input=population_input, max_particles=MAX_SIMULATION_PARTICLES,
@@ -789,11 +850,14 @@ def create_app(settings=None):
     @app.get("/jobs/{key}/weigh", response_class=HTMLResponse)
     def weigh_job(request: Request, key: str):
         from .weighing import weighing_context
+        from .weighing_history import last_container_weights
         user = user_for(request)
         with db.read() as s:
             operation = get(s, Operation, key)
+            context = weighing_context(s, operation, settings.environment)
+            previous = last_container_weights(s, (row["container"].id for row in context["rows"]))
             return render(request, "weigh.html", db_session=s, user=user, op=operation,
-                          **weighing_context(s, operation, settings.environment))
+                          previous_weights=previous, **context)
 
     @app.post("/jobs/{key}/weigh/review", response_class=HTMLResponse)
     async def review_weighing(request: Request, key: str):
@@ -855,18 +919,32 @@ def create_app(settings=None):
                 if machine_job.state != "paused" or not machine_job.status.get("pause_drained") or machine_job.cursor < machine_job.status.get("cursor",0):
                     raise DomainError("Wait for the machine pause to drain and its numerical journal to synchronize")
                 data["first_sequence"] = str(machine_job.status.get("metrics",{}).get("tracked_beans",0))
+        if action in {"change-preview-cutoff","change-live-cutoff"}:
+            import uuid
+            with db.read() as s:
+                job = get(s, MachineJob, key)
+                live = action == "change-live-cutoff"
+                old = job.request.get("cutoff" if live else "selection_preview")
+                if not old:
+                    raise DomainError("This job has no pinned preview cutoff")
+                payload = prepared_snapshot(s, get(s, Operation, key))
+                manifest = {k:v for k,v in job.request.items() if k not in {"selection_preview","preview_recipe_id"}}
+                payload.update(live_cutoff=live,planned_mass=kg(payload["planned_mg"]),recipe_id=old["base_recipe_id"],cutoff_rule=old["rule"],cutoff_value=data.get("cutoff_value"),
+                    cutoff_profile_id=old.get("source_profile_id"),ready=True,
+                    machine={"remote_id":str(uuid.uuid5(uuid.NAMESPACE_URL,"beanosort:"+data["key"])),
+                             "endpoint":job.endpoint,"request":manifest})
+            replacement = await run_in_threadpool(workflow.edit_prepared_sorting,user.id,data["key"],key,payload,
+                                                  confirm_unstarted=True)
+            return redirect("/jobs/"+replacement)
         if action == "edit":
-            payload = {field: data.get(field) for field in ("portion_id", "planned_mass", "station_id", "selected_id", "pass_through_id", "recipe_id", "policy_id")}
-            for field in ("capture_model_id", "simulation_settings_id"):
-                if data.get(field):
-                    payload[field] = data[field]
-            payload["ready"] = data.get("ready") == "on"
+            payload = await preparation_payload(data)
             replacement = await run_in_threadpool(workflow.edit_prepared_sorting, user.id, data["key"], key, payload,
                                                   confirm_unstarted=data.get("confirm_unstarted") == "on")
             return redirect("/jobs/" + replacement)
-        elif action == "delete":
+        elif action in {"cancel", "delete"}:
             await run_in_threadpool(workflow.delete_prepared_sorting, user.id, data["key"], key,
-                                    confirm_unstarted=data.get("confirm_unstarted") == "on")
+                                    confirm_unstarted=action == "cancel" or data.get("confirm_unstarted") == "on")
+            request.session["preparation_cancelled"] = True
             return redirect("/")
         elif action == "pause-for-change":
             await run_in_threadpool(workflow.transition,user.id,key,"paused",reason="Pause for output container change")
@@ -946,37 +1024,39 @@ def create_app(settings=None):
         await run_in_threadpool(simulation_config.save, user.id, data["key"], payload)
         return redirect("/simulation-settings")
 
-    def retained_portion(s, key):
+    def retained_portion(s, key, profile_id=""):
         from .handling import latest_profile
         portion = get(s, Portion, key)
-        profile = latest_profile(s, key)
+        profile = get(s, Profile, profile_id) if profile_id else latest_profile(s, key)
+        if profile and profile.portion_id != key:
+            raise DomainError("This profile belongs to another portion")
         population = profile.data.get("retained_population") if profile else None
         if not population:
             raise DomainError("This portion has no retained joint population to inspect")
         return portion, profile, population
 
     @app.get("/portions/{key}/populations", response_class=HTMLResponse)
-    def portion_populations(request: Request, key: str):
+    def portion_populations(request: Request, key: str, profile_id: str = ""):
         from .retained_populations import members, population_report
         user = user_for(request)
         with db.read() as s:
-            portion, profile, population = retained_portion(s, key)
+            portion, profile, population = retained_portion(s, key, profile_id)
             rows = members(s, population)
             datasets = {row["dataset"].id: row["dataset"] for row in rows}
             return render(request, "portion_populations.html", db_session=s, user=user, portion=portion,
                           profile=profile, population=population, report=population_report(s, population),
                           gallery=rows[:24], member_count=len(rows), datasets=list(datasets.values()),
-                          inspection_url=f"/portions/{key}/populations/inspect")
+                          inspection_url=f"/portions/{key}/populations/inspect" + (f"?profile_id={profile.id}" if profile_id else ""))
 
     @app.get("/portions/{key}/populations/inspect")
     def portion_population_inspection(request: Request, key: str, feature: str, bucket: int,
-                                      population: str = "input", basis: str = "expected", page: int = 1):
+                                      population: str = "input", basis: str = "expected", page: int = 1, profile_id: str = ""):
         from .retained_populations import inspect_population
         user_for(request)
         if population != "input" or basis != "expected":
             raise DomainError("Choose the retained contents population; no new sorting outcome is asserted")
         with db.read() as s:
-            _, _, retained = retained_portion(s, key)
+            _, _, retained = retained_portion(s, key, profile_id)
             return JSONResponse(inspect_population(s, retained, feature=feature, bucket=bucket, page=page),
                                 headers={"Cache-Control": "no-store"})
 
@@ -1313,4 +1393,6 @@ def create_app(settings=None):
     fastcam_routes(app, machine, user_for)
     from .manual_fastcam import register_routes as manual_fastcam_routes
     manual_fastcam_routes(app,db,machine,user_for,render,form)
+    from .manual_motors import register_routes as manual_motor_routes
+    manual_motor_routes(app,db,machine,user_for,render,form)
     return app

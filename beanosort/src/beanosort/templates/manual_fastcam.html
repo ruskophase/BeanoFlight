@@ -10,7 +10,7 @@
 <form data-camera-settings><fieldset disabled><legend>Camera settings</legend><p>Stop the USB camera to change acquisition settings. Status polling preserves your unsaved edits.</p><div class="grid three">
 <label>Resolution<select name="width"><option value="1280">1280 × 720</option><option value="640">640 × 480</option></select></label>
 <label>Stream / AVI playback rate (fps)<input name="fps" type="number" min="1" max="200" step="any" required></label>
-<label>Exposure (µs)<input name="exposure_us" type="number" min="100" max="100000" step="100" required></label>
+<label>Exposure (µs)<input name="exposure_us" type="number" min="50" max="100000" step="1" required></label>
 <label>Preview rate (fps)<input name="preview_fps" type="number" min="1" max="60" step="1" required></label>
 <label>Device (blank = automatic)<input name="device" maxlength="4096"></label>
 <label>Output folder on Raspberry Pi<input name="output_folder" maxlength="4096" required></label></div>

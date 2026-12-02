@@ -16,6 +16,7 @@ from beanoflight.live_source import (
     SharedRawRegion,
     SourceError,
 )
+from beanoflight.source import _supports_green_lut
 
 HEADER = struct.Struct("<8s6I4Q")
 
@@ -156,6 +157,11 @@ class LiveSourceTests(unittest.TestCase):
                 writer.close()
 
     def test_live_source_builds_background_and_delivers_sequential_pairs(self):
+        for fast_green in (False, True):
+            with self.subTest(fast_green=fast_green):
+                self._check_sequential_pairs(fast_green)
+
+    def _check_sequential_pairs(self, fast_green):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             pack = _write_pack(root / "pack")
@@ -183,6 +189,7 @@ class LiveSourceTests(unittest.TestCase):
                     fps=60,
                     clock_source_timestamp_ns=1_000_000_000,
                     clock_monotonic_ns=time.monotonic_ns(),
+                    use_opencv_green_lut=fast_green,
                 )
                 background = source.acquire_background(3)
                 self.assertEqual(background.shape, (3, 4))
@@ -195,6 +202,11 @@ class LiveSourceTests(unittest.TestCase):
                 source.release_frame(first)
                 source.release_frame(second)
                 statistics = source.stereo_statistics()
+                expected = (
+                    "opencv" if fast_green and _supports_green_lut(source._stored_detection_lut)
+                    else "numpy"
+                )
+                self.assertEqual(statistics["caml_green_lookup"], expected)
                 self.assertEqual(statistics["pairs_delivered"], 2)
                 self.assertEqual(statistics["maximum_pair_skew_us"], 1.0)
             finally:

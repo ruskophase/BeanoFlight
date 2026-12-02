@@ -12,33 +12,45 @@ from urllib.parse import urlsplit,parse_qs
 import uuid
 from .store import Store,encode,fingerprint
 from .runner import Runner
+from .controller import enable_heartbeat_traces
+from . import LIVE_CUTOFF, SELECT_ALL, VALVE_RECIPES
 from .provenance import configuration
 from .crops import read_crop
-from .fastcam import defaults as fastcam_defaults,validate as validate_fastcam
+from .fastcam import defaults as fastcam_defaults,sorter_bundle_180,validate as validate_fastcam
 from .manual_fastcam import validate_request as validate_manual_fastcam
+from .manual_motors import validate as validate_motor_settings
 
 
 class Manager:
     def __init__(self,config):
         self.config=config;self.root=Path(config['data_root']);self.root.mkdir(parents=True,exist_ok=True)
+        self.motor_updates=threading.Lock()
         self.lockfile=(self.root/'service.lock').open('a')
         fcntl.flock(self.lockfile,fcntl.LOCK_EX|fcntl.LOCK_NB)
         self.store=Store(self.root/'journal.sqlite');self.store.recover();self.lock=threading.Lock();self.runners={}
     def catalog(self):
+        from .shadow import PROFILE, PROVISIONAL_PROFILE
         bundles={}
         for path in self.config.get('settings_files',[self.config['settings_file']]):
             b=json.loads(Path(path).read_text());key=fingerprint(b)
             bundles[key]={'id':key,'name':b['name'],'values':b}
+        for entry in list(bundles.values()):
+            variant=sorter_bundle_180(entry['values'],entry['id'])
+            if variant is not None:
+                key=fingerprint(variant)
+                choice=bundles.setdefault(key,{'id':key,'name':variant['name'],'values':variant})
+                entry['fastcam_180_settings_id']=choice['fastcam_180_settings_id']=key
         return {'schema':'beano-machine-api/v1','machine_id':self.config['machine_id'],
-            'recipes':['all_pass_through'],'image_modes':['raw','stereo','none'],
+            'recipes':['all_pass_through',LIVE_CUTOFF,SELECT_ALL],'image_modes':['raw','stereo','none'],
             'settings':list(bundles.values()),
             'sources':[{'id':'live','name':'Live cameras','physical':True}]+[
                 {'id':k,'name':v['name'],'physical':False} for k,v in self.config.get('recordings',{}).items()],
+            'measurement_profiles':[PROFILE, PROVISIONAL_PROFILE],
             'maximum_pause_seconds':self.config.get('maximum_pause_seconds',600),
             'maximum_duration_seconds':1800,'images_over_network':True,
             'crop_delivery':'committed stereo PNGs on demand, terminal jobs only; no RAW download',
             'fastcam_capture_supported':True,
-            'manual_fastcam_supported':True,
+            'manual_fastcam_supported':True,'manual_motors_supported':True,
             'configuration':configuration(self.config)}
     def start(self,key,request):
         try:uuid.UUID(key)
@@ -51,8 +63,11 @@ class Manager:
                 if fingerprint(existing['request'])!=fingerprint(request):raise ValueError('Job already has a different manifest')
                 return existing
             if request.get('machine_id')!=self.config['machine_id']:raise ValueError('Machine identity differs from the prepared job')
-            if request.get('recipe')!='all_pass_through':raise ValueError('Only All Pass-through is supported')
+            if request.get('recipe') not in {*VALVE_RECIPES,'all_pass_through'} or (request['recipe']=='all_pass_through' and 'cutoff' in request):
+                raise ValueError('Unsupported machine recipe or cutoff')
             if request.get('image_mode') not in {'raw','stereo','none'}:raise ValueError('Choose an image mode')
+            from .shadow import enabled as shadow_enabled
+            shadow_enabled(request)
             if request.get('source') not in {'live',*self.config.get('recordings',{})}:raise ValueError('Unknown source')
             duration=request.get('duration_seconds')
             if type(duration) not in (int,float) or not math.isfinite(duration) or not 1<=duration<=1800:raise ValueError('Duration must be 1–1800 active seconds')
@@ -61,6 +76,9 @@ class Manager:
             if request.get('configuration')!=catalog['configuration']:raise ValueError('Calibration or nozzle map changed since preparation')
             if request.get('settings_sha256')!=allowed['id'] or fingerprint(request.get('settings'))!=allowed['id']:
                 raise ValueError('Settings changed since preparation; prepare a new job')
+            if request['recipe'] in VALVE_RECIPES:
+                from .selection import validate
+                validate(request)
             validate_fastcam(request.get('fastcam'),duration,request['source'],request['settings'].get('cameras'))
             if self.store.create(key,request):
                 runner=Runner(self.store,key,request,self.config);self.runners[key]=runner;runner.thread.start()
@@ -78,6 +96,36 @@ class Manager:
         for runner in self.runners.values():
             if runner.thread.is_alive():runner.command('end')
         for runner in self.runners.values():runner.thread.join(45)
+    def motor_controls(self,key):
+        job=self.store.job(key)
+        if job['request'].get('source')!='live':
+            raise ValueError('Motor controls require a live machine job')
+        return job,getattr(self.runners.get(key),'manual_motors',None)
+
+    def motor_status(self,key):
+        job,motors=self.motor_controls(key)
+        if motors:return motors.snapshot()
+        return {**(job.get('manual_motors') or {}),'available':False}
+
+    def update_motors(self,key,data):
+        if not isinstance(data,dict):raise ValueError('Invalid motor settings')
+        command_id=data.get('id')
+        if not isinstance(command_id,str) or not 1<=len(command_id)<=160:raise ValueError('Update identity required')
+        values={k:v for k,v in data.items() if k!='id'}
+        validate_motor_settings(values)
+        # This lock never gates STOP ALL, heartbeat, the reader or normal feed commands.
+        if not self.motor_updates.acquire(blocking=False):
+            raise ValueError('Another motor update is in progress')
+        try:
+            _,motors=self.motor_controls(key)
+            def apply():
+                if not motors:return {'state':'not_sent','message':'This job has no active motor controls.'}
+                try:return motors.apply(command_id,values)
+                except ValueError as exc:return {'state':'not_sent','message':str(exc)}
+            return self.store.command(key,'manual-motors:'+command_id,'manual-motors:'+fingerprint(values),apply,
+                pending_result={'state':'unconfirmed','message':'A previous submission has no recorded result.'})
+        finally:self.motor_updates.release()
+
     def manual_camera(self,key):
         job=self.store.job(key)
         if job['request'].get('source')!='live':raise ValueError('Manual camera controls require a live source')
@@ -119,6 +167,9 @@ def make_handler(manager,token):
                     if not 0<length<=65536:raise ValueError('Invalid request size')
                     data=json.loads(self.rfile.read(length))
                 if parts==['v1','catalog'] and not post:result=manager.catalog()
+                elif parts==['v1','valve-status'] and not post:
+                    from .controller import Controller,valve_status
+                    result=valve_status(Controller(manager.config['controller_url'],'status'))
                 elif parts==['v1','fastcam-defaults'] and not post:
                     result=fastcam_defaults(manager.config['controller_url'])
                 elif len(parts)>=3 and parts[:2]==['v1','jobs']:
@@ -138,6 +189,8 @@ def make_handler(manager,token):
                         self.end_headers();self.wfile.write(body)
                         return
                     elif len(parts)==4 and parts[3]=='commands' and post:result=manager.command(key,data.get('id'),data.get('action'))
+                    elif len(parts)==4 and parts[3]=='motors':
+                        result=manager.update_motors(key,data) if post else manager.motor_status(key)
                     elif len(parts)==5 and parts[3]=='fastcam':
                         if parts[4]=='status' and not post:result=manager.camera_status(key)
                         elif parts[4]=='commands' and post:
@@ -167,6 +220,7 @@ def main():
     a=p.parse_args();config=json.loads(a.config.read_text());token=Path(config['token_file']).read_text().strip()
     if len(token)<32:raise ValueError('Machine API token must contain at least 32 characters')
     manager=Manager(config);server=ThreadingHTTPServer((config.get('host','0.0.0.0'),config.get('port',8091)),make_handler(manager,token))
+    enable_heartbeat_traces()
     def stop(*_):threading.Thread(target=server.shutdown,daemon=True).start()
     for sig in (signal.SIGTERM,signal.SIGINT):signal.signal(sig,stop)
     try:server.serve_forever()

@@ -1,7 +1,7 @@
 {
   "schema": "beano-sorting-settings/v1",
-  "name": "Candidate 3",
-  "saved_date": "2026-11-16",
+  "name": "Candidate 6",
+  "saved_date": "2026-11-30",
   "air_pressure": {
     "value": 30,
     "unit": "PSI",
@@ -9,20 +9,31 @@
   },
   "duration_seconds": 600,
   "conveyor": {
-    "speed_steps_per_second": 20,
-    "direction": "reverse",
-    "acceleration_steps_per_second_squared": 10
+    "speed_steps_per_second": 60,
+    "legacy_s2_direction": "reverse",
+    "direction": "forward",
+    "acceleration_steps_per_second_squared": 10,
+    "lidar_settings": {
+      "enabled": true,
+      "threshold_mm": 105
+    }
   },
   "vibration_motor": {
-    "frequency_hz": 4000,
-    "duty_percent": 38.0,
-    "direction": "clockwise"
+    "frequency_hz": 1000,
+    "duty_percent": 22.0,
+    "direction": "clockwise",
+    "rms_control": {
+      "method": "j9-vector-rms-v1",
+      "target_g": 2.1,
+      "min_duty": 19.0,
+      "max_duty": 24.0
+    }
   },
   "cameras": {
     "frame_rate_hz": 59.5,
     "trigger_low_us": 50,
-    "strobe_lead_us": 250,
-    "strobe_lag_us": 10
+    "strobe_lead_us": 200,
+    "strobe_lag_us": 1
   },
   "valves": {
     "lead_ms": 4,
@@ -71,38 +82,11 @@
     "purity_target": 0.995,
     "purity_verified": false
   },
-  "reference_run": "diagnostics/white-beans-20261031/sorting-selection/runs/white-sort-gui-conv20-vib38-f4000-lead4-lag0-10min-20261116T0744",
-  "derived_from": "Candidate 2",
-  "reference_run_note": "Completed ten-minute test: 470 transmitted firing decisions with hardware results; 467 passed the crossing-window audit, and three closed 0.307–0.709 microseconds before the predicted crossing with zero lag. Two additional plans were withheld for lateness. Physical ejection accuracy and purity remain unverified.",
-  "status": "Working candidate; exploratory, purity unverified",
-  "reference_validation": {
-    "report": "diagnostics/white-beans-20261031/sorting-selection/runs/white-sort-gui-conv20-vib38-f4000-lead4-lag0-10min-20261116T0744/run-verification.json",
-    "tracked_beans": 2981,
-    "accepted_firing_decisions": 470,
-    "hardware_confirmed_successful_decisions": 467,
-    "nozzle_pulses": 532,
-    "hardware_crossing_window_flags": [
-      {
-        "bean": "9ae1cf34/000116",
-        "close_minus_predicted_crossing_ns": -307,
-        "pulse_duration_ns": 3999919
-      },
-      {
-        "bean": "9ae1cf34/001421",
-        "close_minus_predicted_crossing_ns": -709,
-        "pulse_duration_ns": 3999921
-      },
-      {
-        "bean": "9ae1cf34/002586",
-        "close_minus_predicted_crossing_ns": -567,
-        "pulse_duration_ns": 3999890
-      }
-    ],
-    "plans_withheld_before_transmission_due_to_lateness": 2,
-    "rejected_transmitted_commands": 0,
-    "frames": 35667,
-    "late_frames": 8,
-    "late_frame_percent": 0.022429696918720387,
-    "all_outputs_off": true
-  }
+  "reference_run": "diagnostics/feeder-throughput/runs/tray-lidar105-target-2p1g-20261130T084749Z",
+  "derived_from": "Candidate 5",
+  "reference_run_note": "Operator-selected 2.1 g tray target and 105 mm five-reading LiDAR threshold from the interrupted 300-second trial.",
+  "status": "Candidate 6 feeder and conveyor settings with Candidate 5 optics and valve timing.",
+  "derived_from_settings_sha256": "959409393779673fd93dedfafb2d54a959f5354590776e8d3aea6d04a7d9a2e1",
+  "controller_board": "esp32-s3-rev-b",
+  "controller_mapping_note": "On this S3, the CLOCKWISE vibration command drives CH4 and turns CCW viewed from behind the motor toward the eccentric. FORWARD conveys toward the tray."
 }

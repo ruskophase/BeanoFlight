@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import math
 import uuid
 from collections.abc import Sequence
@@ -349,6 +350,18 @@ class TrackManager:
         self.last_rejections = tuple(rejections)
         active_snapshots = [track.snapshot() for track in self._active.values()]
         return tuple(sorted((*active_snapshots, *emitted), key=lambda value: value.bean_ref))
+
+    def preview_update(self, ref: BeanRef, observation: Observation) -> TrackSnapshot | None:
+        """Score a diagnostic observation against this frame without publishing an update."""
+        active = self._active.get(ref)
+        if active is None or observation.timestamp_ns != active.timestamp_ns:
+            return None
+        if not math.isfinite(active.match_cost(observation, self.settings)):
+            return None
+        trial = copy.copy(active)
+        trial.history = list(active.history)
+        trial.update(observation, self.settings)
+        return trial.snapshot()
 
     def cancel_active_at_boundary(
         self, timestamp_ns: int

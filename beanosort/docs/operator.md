@@ -17,6 +17,14 @@ opening its URL directly. Photos use ordinary page scrolling beneath the chart
 on all screen sizes. This works for machine observations, archived-reference sorting results
 and retained portion populations. It does not recalculate or rewrite stock evidence.
 
+## Adjust feed motors during a live job
+
+Open **Adjust feed motors ↗** on the live sorting page. The separate tab displays the latest controller-acknowledged setpoints. Enter vibration PWM (0–100% in 0.1% steps) and conveyor speed (10–5000 whole steps/s), then click **Update values**. Opening the page, editing, and refreshing send no commands to the ESP32. A submission sends only the changed settings under the running job’s lease.
+
+At 0% the vibrator switches off while the conveyor continues. Raising PWM above zero while feeding restores vibration. You can also set either value once a pause has drained. The motors use those settings on resume. The controller keeps the job’s vibration frequency, motor directions and conveyor acceleration. Each new job starts with its own prepared settings.
+
+Each update records its operator, request, individual controller acknowledgements and any unconfirmed result in the job evidence. If another tab has updated the job, review the displayed values before submitting again. An unconfirmed setpoint appears blank until an explicit update receives acknowledgement.
+
 ## Manual high-speed camera during sorting
 
 On a live sorting job, click **Manual high-speed camera ↗** to open a separate
@@ -75,11 +83,28 @@ feeding duration. END/STOP or an interrupted job can shorten or cancel it. The
 AVI playback fps and actual capture timing are distinct; use the saved timestamp
 CSV for actual frame timing rather than assuming an exact video duration.
 
-On START, the optional camera is prepared before feeding: requested settings and
-GPIO33 configuration must be acknowledged, and the USB camera must become ready.
-An existing unmanaged camera session is not taken over. External mode arms the
-camera and enables GPIO33 for the window, then disables GPIO33 and disarms it;
-free-running mode uses RECORD/STOP. The camera is stopped during cleanup. The job
+On the Rev B S3 sorter, click **Use 180 fps recording preset** for a **60-second
+sort**. It enables recording from **+10 s to +40 s**. For a 50-second recording
+in the same job, change **End + seconds** to **60**. Check the duration and
+external trigger rate displayed under the window before reserving the job.
+
+The preset uses the selected bundle's feed and valve settings with 60 Hz stereo.
+It requests 1280 × 720, 180 fps playback, a 66 µs shutter and regular 750 µs
+E-TRG pulses on CH8 at three times the stereo rate. Shared illumination uses
+an 800 µs main flash delay and 550 µs flash spacing. The camera's exposure
+intervals have been measured optically at approximately 4.99 and 6.12 ms
+alternately. For motion analysis, retain the timestamp CSV and sequence numbers
+alongside the AVI. The host receipt timestamps do not measure optical exposure.
+
+At 2× with shared illumination, new jobs use one flash per FastCam frame (0 µs flash centre spacing). With Candidate 5 at 59.5 Hz stereo, the external trigger rate is 119 Hz. The recording page shows the requested flash pattern.
+
+When a scheduled job starts, BeanoSort closes the previous FastCamUSB session
+and lets any active recording finish writing. It opens a fresh camera session
+and the FastCamUSB window on the Pi desktop before feeding begins. A logged-in
+graphical session is required. Disabling preview hides only the images.
+At the end of the recording window, the job finalizes the AVI and timestamps,
+releases the camera and closes its desktop window. END, STOP and failed startup
+also clean up the job session. The LAN camera service remains available. The job
 page shows requested timing, reported recording state, early termination/errors,
 acknowledgements and reported AVI/CSV paths on the Raspberry Pi.
 
@@ -548,9 +573,15 @@ physical census. Unknown stays unknown; moisture is never inferred from images.
 an incorrect source, destination container, quantity or configuration. Its existing
 reservations remain until you save. Saving redirects to a linked corrected job;
 the original configuration remains in history. If validation fails, the old
-reservations stay intact. **Delete prepared job & release containers** frees the
-reserved source and both destinations so you can prepare another job. Confirm that
-no material has been processed. Both controls are available only before any run.
+reservations stay intact.
+
+Choose **Cancel preparation** to leave a new sorting form or to cancel while
+**Validate & reserve** or a preparation edit is saving. Once reserved, choose
+**Cancel job & release reservations** on the job or its edit page. BeanoSort
+returns you to Stock & jobs and frees the source, destination containers and
+any stock they already held. The cancelled job keeps its audit history.
+Cancellation closes when the server accepts Start, including while the live
+sorter is still acknowledging the request.
 
 **Exceptions:** preparation can be cancelled safely before processing. Interrupted
 jobs finish through the same reconciliation boundary. Out-of-tolerance jobs remain
@@ -580,11 +611,13 @@ the valves. If the existing WebGUI or a trial holds control, its operator is sho
 and Take control remains unavailable. **STOP ALL OUTPUTS** and **Stop valve outputs**
 can be used without owning the lease.
 
-**Load Candidate 3** fills the controls without sending settings or starting
-outputs. Edits remain until you apply them or refresh the page. Triggering and
-illumination can be switched independently. Vibration controls include frequency,
-duty and direction; conveyor controls include steps/s, acceleration and direction.
-The valve test uses the existing −V1 → V0 → +V1 sequence.
+**Candidate 6** is the default bundle on the Rev B S3. It targets 2.10 g tray RMS at 1 kHz, starting at 22% PWM and regulating within 19–24%. The conveyor starts with a normal target of 60 steps/s forward. Stereo and FastCam use the illumination timing from Candidate 5. Older bundles retain their versioned settings. Changing PWM in the live motor panel selects fixed duty. A conveyor-only edit keeps vibration feedback active.
+
+In **Sorter Controls → Vibration motor control**, take control and edit **PWM carrier frequency** to tune the feeder. Click **Apply settings** to send the displayed frequency and duty. With a tray target entered, set the minimum and maximum feedback duty percentages. Starting duty must lie within those limits. Click **Apply settings** to use the new range, including while the motor is running. Candidate 6 loads 19–24%. A blank target uses fixed duty. Manual tuning leaves the saved candidate available for the next sort.
+
+In **Sorter Controls → Conveyor**, enter the normal speed, enable **Control conveyor speed using LiDAR**, enter the target distance and P and I gains, then click **Apply settings**. The two WebGUIs share the applied settings. The S3 motor form initially shows 60 steps/s, 2.1 g RMS and 22% PWM at 1,500 Hz with a 19–27% feedback range. Explicitly loading Candidate 6 fills in its versioned values. Release control before starting a live job. At Start each job records its LiDAR settings and uses the saved normal speed as the base when PI control is enabled.
+
+Every two seconds the controller compares the average of five valid readings to the target. A closer reading slows the belt and a farther reading speeds it up. P sets the speed change per mm of error and I adds correction per mm per second. The initial gains are 10 and 1. Speed stays between 10 steps/s and twice normal, up to 5,000 steps/s. If the readings are invalid or stale, the belt falls back to half normal and clears the integral. The live page shows the average, normal and commanded speed. The knob adjusts the normal speed for the current run. At stop the WebGUI retains the operator’s applied starting values. Resume starts with a fresh integral and the same pinned job settings.
 
 Choose **Release safely** to stop and relinquish control. Leaving the page also
 releases control; lost heartbeats use the machine's existing timeout policy.
@@ -803,3 +836,42 @@ fixture never proves a full census of the represented physical material.
 Changes to settings do not alter earlier receipts, prepared/running jobs, simulated
 outcomes or frozen profiles. Real manual jobs keep their separately selected capture
 model; this tab operates no hardware.
+
+## Choose a sorting cutoff for one job
+
+After an All Pass-through profiling run, select its output portion in **Prepare sorting job**.
+Under **Operator-entered cutoff**, choose **Dark outliers**, **Select Light Outliers**, **Large area**, or **Small area**.
+For **Select Light Outliers**, enter an L* value from 0 to 100. For example, a cutoff of 65.5 selects beans whose measured stereo lightness is greater than 65.5.
+Enter a lightness (L*) or projected area (mm²), or click a histogram interval to use its edge.
+The preview shows how many source observations match, how many lack that feature, and example
+photos where available. A fresh receipt can use a manually entered cutoff without a profile.
+Equal values pass through. Missing measurements remain unknown.
+
+The operator-entered recipes use **live valve sorting**. Reserve separate Selected and
+Pass-through containers and choose the machine settings bundle. **Start** begins the live job.
+All Pass-through is a separate recipe for profiling with the valves off.
+
+For a timing and coverage run, select the machine's **All Pass-through** recipe and
+**No image saves**, leave FastCamUSB off, then check **Profile lightness and area,
+including provisional tracks**. The job page reports confirmed tracks with stereo
+measurements, tracks ready by the deadline with a fresh position, and provisional
+tracks with a possible second sighting. A provisional track may later receive an
+ordinary observation. Only confirmed tracks enter the population count. Each
+provisional record in the machine journal identifies the exposure used for the
+two views' L* and area and the later exposure used for the position. Use ordinary
+measurement mode when you need repeated measurements, volume, or camera controls.
+
+The first usable stereo sample determines a track's decision. A matching track needs a calibrated
+prediction at the wired nozzles, sufficient advance notice, and a clear firing window. The job
+records its decision, withheld reason, plan admission and board-reported gate timing separately.
+Only a successful controller-reported cycle counts towards the assumed capture rate. Rejected
+plans, lost replies and failed cycles remain visible. Actual chute arrival is unverified. Enter
+the final gross weights of the source and both destinations to reconcile the material.
+
+Preparation saves the exact cutoff, direction, unit and base recipe in an immutable recipe
+version. When source evidence was used, the version includes its profile ID. Correcting a
+prepared cutoff creates a linked replacement job before start. After start the cutoff is fixed.
+
+### Select All for nozzle tuning
+
+Choose **Select All · nozzle tuning** in Prepare a sorting job. Assign separate Source, Selected and Pass-through containers. Each confirmed track immediately requests selection, including tracks with missing colour or size measurements. The live page shows how many targets reached plan admission, how many valve cycles the board reported and why attempts were withheld. Nozzle coverage, neighbour protection, timing, pause and drain checks still apply. Weigh both destinations during reconciliation to assess how much material actually reached each container.

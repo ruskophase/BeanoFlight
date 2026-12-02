@@ -242,6 +242,20 @@ def recipe_data(dataset, feature="lab_l", relation="below", sigma="2"):
 def validate_recipe(session, data):
     from .service import get
     dataset = get(session, ReferenceDataset, data.get("dataset_id"))
+    if cutoff := data.get("job_cutoff"):
+        from .job_cutoffs import RULES, pinned_data, threshold
+        if not isinstance(cutoff, dict) or cutoff.get("rule") not in RULES:
+            raise DomainError("Unknown job cutoff rule")
+        _, feature, relation, unit = RULES[cutoff["rule"]]
+        base = get(session, Version, cutoff.get("base_recipe_id"))
+        if (base.kind != "recipe" or base.data.get("job_cutoff")
+                or base.data.get("feature") != feature or base.data.get("relation") != relation
+                or (cutoff.get("feature"), cutoff.get("relation"), cutoff.get("unit")) != (feature, relation, unit)
+                or threshold(cutoff.get("value"), cutoff["rule"]) != cutoff.get("value")
+                or data != pinned_data(base, cutoff)):
+            raise DomainError("Job rule differs from its pinned reference recipe")
+        validate_recipe(session, base.data)
+        return dataset
     expected = recipe_data(dataset, data.get("feature"), data.get("relation"), data.get("sigma"))
     if data != expected:
         raise DomainError("Reference recipe must pin the exact dataset statistics and thresholds")

@@ -34,7 +34,7 @@ def test_delete_prepared_releases_claims_without_consuming_material_and_replays(
         assert s.get(Input,(op,pid)).mass_mg==20000000
     client=client_for(x)
     assert op not in client.get('/').text
-    assert "Prepared job deleted" in client.get('/jobs/'+op).text
+    assert "Prepared job cancelled" in client.get('/jobs/'+op).text
     with pytest.raises(DomainError):
         x.start(op)
     new=x.workflow.prepare(x.uid,"prepare-after-job-delete",data)
@@ -133,14 +133,107 @@ def test_start_racing_edit_allows_only_one_transition(system):
         assert s.scalar(select(func.sum(Ledger.delta_mg)))==20000000
 
 
+@pytest.mark.parametrize("editing", [False, True])
+@pytest.mark.parametrize("save_first", [False, True])
+def test_cancel_pending_preparation_in_either_commit_order(system, editing, save_first):
+    x = system
+    pid, *_ = x.receive()
+    op, data = x.prepare(pid)
+    if not editing:
+        x.workflow.delete_prepared_sorting(x.uid, "release-test-setup", op, confirm_unstarted=True)
+    client = client_for(x)
+    form = client.get(f"/jobs/{op}/edit" if editing else "/jobs/new")
+    csrf = token(form)
+    cancel = {"csrf": csrf, "preparation_ticket": token(form, "preparation_ticket")}
+    save = {**data, "csrf": csrf, "key": token(form, "key"), "ready": "on", "confirm_unstarted": "on"}
+    submit_url = f"/jobs/{op}/edit" if editing else "/jobs"
+    if save_first:
+        assert client.post(submit_url, data=save, follow_redirects=False).status_code == 303
+    for _ in range(2):
+        result = client.post("/jobs/cancel-preparation", data=cancel, follow_redirects=False)
+        assert result.status_code == 303 and result.headers["location"] == "/"
+    if not save_first:
+        assert client.post(submit_url, data=save, follow_redirects=False).status_code == 409
+    with x.db.read() as s:
+        assert available(s, s.get(Portion, pid)) == balance(s, pid) == 20000000
+        assert not s.scalar(select(Operation.id).filter_by(kind="sorting", status="prepared"))
+        assert not s.scalar(select(Reservation.id).filter_by(active=True))
+        assert not s.scalar(select(Destination.id).filter_by(active=True))
+        assert not s.scalar(select(Run.id))
+        assert s.scalar(select(func.count()).select_from(Ledger)) == 1
+
+
+def test_machine_start_and_cancel_cannot_both_win(system):
+    from threading import Barrier
+    from beanosort.models import MachineCommand, MachineJob
+    from test_machine_jobs import prepared, integration
+
+    x = system
+    op = prepared(x)
+    machine = integration(x)
+    client = client_for(x)
+    path = f"/jobs/{op}"
+    assert 'action="'+path+'/cancel"' in client.get(path).text
+    barrier = Barrier(2)
+    def act(action):
+        barrier.wait()
+        try:
+            if action == "start":
+                machine.enqueue(x.uid, op, "start-before-ack", "start")
+            else:
+                x.workflow.delete_prepared_sorting(x.uid, "cancel-before-start", op, confirm_unstarted=True)
+        except DomainError:
+            return None
+        return action
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        winners = [result for result in pool.map(act, ("start", "cancel")) if result]
+    assert len(winners) == 1 and machine.transport.calls == []
+    page = client.get(path)
+    assert 'action="'+path+'/cancel"' not in page.text
+    if winners == ["start"]:
+        stale = {"csrf": token(page), "key": "stale-page-cancel"}
+        assert client.post(path+"/cancel", data=stale).status_code == 409
+    with x.db.read() as s:
+        started = winners == ["start"]
+        assert s.get(MachineJob, op).state == ("starting" if started else "cancelled")
+        assert bool(s.get(MachineCommand, "start-before-ack")) == started
+        assert bool(s.scalar(select(Reservation.id).filter_by(operation_id=op, active=True))) == started
+        assert bool(s.scalar(select(Destination.id).filter_by(operation_id=op, active=True))) == started
+        assert not s.scalar(select(Ledger.id).filter_by(operation_id=op))
+
+
+def test_stale_cancel_ticket_cannot_cancel_another_edit_or_a_started_job(system):
+    x = system
+    pid, *_ = x.receive()
+    op, data = x.prepare(pid)
+    client = client_for(x)
+    old_form = client.get(f"/jobs/{op}/edit")
+    new_form = client.get(f"/jobs/{op}/edit")
+    csrf = token(old_form)
+    cancel_url = "/jobs/cancel-preparation"
+    def cancel(form):
+        return client.post(cancel_url, data={"csrf": csrf, "preparation_ticket": token(form, "preparation_ticket")})
+    assert client.post(cancel_url, data={"csrf": "invalid"}).status_code == 403
+    assert client.post(cancel_url, data={"csrf": csrf, "preparation_ticket": "invalid"}).status_code == 409
+    save = {**data, "csrf": csrf, "key": token(new_form, "key"), "ready": "on", "confirm_unstarted": "on"}
+    new = client.post(f"/jobs/{op}/edit", data=save).url.path.rsplit("/", 1)[-1]
+    assert new != op and cancel(old_form).status_code == 409
+    x.start(new)
+    assert cancel(new_form).status_code == 409
+    with x.db.read() as s:
+        assert s.get(Operation, new).status == "running"
+        assert s.scalar(select(Reservation.operation_id).filter_by(portion_id=pid, active=True)) == new
+
+
 def test_edit_form_preselects_own_reserved_source_and_destinations_and_supports_delete(system):
     x=system
     pid,*_=x.receive()
     op,data=x.prepare(pid)
     client=client_for(x)
     page=client.get('/jobs/'+op)
-    assert "Edit prepared job" in page.text and "Delete prepared job" in page.text
+    assert "Edit prepared job" in page.text and 'action="/jobs/'+op+'/cancel"' in page.text
     page=client.get('/jobs/'+op+'/edit')
+    assert 'action="/jobs/'+op+'/cancel"' in page.text
     for value in (pid,data["selected_id"],data["pass_through_id"],data["recipe_id"],data["capture_model_id"]):
         assert 'value="'+value+'" selected' in page.text
     payload={**data,"csrf":token(page),"key":token(page,"key"),"ready":"on","confirm_unstarted":"on"}

@@ -26,11 +26,13 @@ from .source import (
     RawReplayFrame,
     SourceError,
     SourceMetadata,
+    _opencv_green_plane,
     _raw_green_plane,
     _raw_single_green_plane,
     _RawFrameLocation,
     _RawStereoPair,
     _stored_value_lut,
+    _supports_green_lut,
 )
 from .stereo import StereoPointCalibration
 from .live_clock import LiveClockModel
@@ -344,6 +346,7 @@ class SharedMemoryRawStereoSource(MMapRawVideoSource):
         pair_threshold_us: float = 5.0,
         crop_processing: str = "ml-fast",
         producer_check: Callable[[], None] | None = None,
+        use_opencv_green_lut: bool = False,
     ) -> None:
         if frame_count <= 0 or fps <= 0 or pair_threshold_us < 0:
             raise SourceError("live frame count, FPS and pair threshold are invalid")
@@ -402,6 +405,9 @@ class SharedMemoryRawStereoSource(MMapRawVideoSource):
         self._right_stored_detection_lut = _stored_value_lut(
             self._right_detection_lut, self._right_bit_shift
         )
+        self._detection_plane = _raw_green_plane
+        if use_opencv_green_lut and _supports_green_lut(self._stored_detection_lut):
+            self._detection_plane = _opencv_green_plane
         self._right_crop_processor = RawCropProcessor(
             right_profile_path,
             right_profile,
@@ -489,7 +495,7 @@ class SharedMemoryRawStereoSource(MMapRawVideoSource):
             left_mosaic = self._mosaic(left, "CamL")
             right_mosaic = self._mosaic(right, "CamR")
             left_frames.append(
-                _raw_green_plane(left_mosaic, self._stored_detection_lut)
+                self._detection_plane(left_mosaic, self._stored_detection_lut)
             )
             right_frames.append(
                 _raw_single_green_plane(
@@ -558,7 +564,7 @@ class SharedMemoryRawStereoSource(MMapRawVideoSource):
         self._pair_skews_ns.append(abs(right.timestamp_ns - left.timestamp_ns))
         left_mosaic = self._mosaic(left, "CamL")
         right_mosaic = self._mosaic(right, "CamR")
-        detection_gray = _raw_green_plane(left_mosaic, self._stored_detection_lut)
+        detection_gray = self._detection_plane(left_mosaic, self._stored_detection_lut)
         left_path = Path(f"live/CamL/{left.sequence:010d}.raw")
         right_path = Path(f"live/CamR/{right.sequence:010d}.raw")
         pair = _RawStereoPair(
@@ -592,6 +598,7 @@ class SharedMemoryRawStereoSource(MMapRawVideoSource):
         return {
             **base,
             "transport": "FastCap shared-memory latest-frame v1",
+            "caml_green_lookup": "opencv" if self._detection_plane is _opencv_green_plane else "numpy",
             "background_samples": self._background_samples,
             "sequence_drops": dict(self._sequence_drops),
             "unmatched_frames": dict(self._unmatched),

@@ -392,6 +392,8 @@ class MMapRawVideoSource:
 
     source_kind = "raw-mmap-green"
 
+    MAX_REFINED_COMPONENT_SIDE_PX = 360
+
     def __init__(self, bundle: Path, *, crop_processing: str = "ml-fast") -> None:
         root = resolve_raw_bundle(bundle)
         metadata_path = root / "metadata/CamL.csv"
@@ -787,6 +789,21 @@ class MMapRawVideoSource:
             )
         return frame._right_detection_gray
 
+    def right_detection_tile(
+        self, frame: RawReplayFrame, bounds: tuple[int, int, int, int], *, dual_green: bool = False
+    ) -> np.ndarray:
+        """Decode only the requested CamR green-plane region for a synchronized frame."""
+        left, top, right, bottom = bounds
+        lut = self._right_stored_detection_lut
+        if lut is None or frame.right_frame_index is None:
+            raise SourceError("missing synchronized CamR detection data")
+        if not (0 <= left < right <= self._right_width // 2 and
+                0 <= top < bottom <= self._right_height // 2):
+            raise SourceError("CamR detection tile exceeds the sensor")
+        mosaic = frame.right_mosaic[2 * top:2 * bottom, 2 * left:2 * right]
+        convert = _raw_green_plane if dual_green else _raw_single_green_plane
+        return convert(mosaic, lut)
+
     def right_background_gray(self, *, dual_green: bool = False) -> np.ndarray:
         """Return the frozen CamR background in the requested green domain."""
 
@@ -932,21 +949,14 @@ class MMapRawVideoSource:
             self._right_statistics_crop_processor,
         )
 
-    def _prepare_stereo_crop_with_processors(
+    def locate_stereo_component(
         self,
         frame: RawReplayFrame,
         centroid_px: tuple[float, float],
-        size_px: int,
-        *,
-        allow_padding: bool,
-        allow_resize: bool,
-        left_processor: RawCropProcessor,
-        right_processor: RawCropProcessor | None,
-        include_camr_mask: bool,
-    ) -> StereoCropPreparation | None:
-        calibration = self._stereo_calibration
-        if calibration is None or right_processor is None:
-            raise SourceError("synchronized CamR replay has not been configured")
+        search_size_px: int = 320,
+    ) -> tuple[tuple[float, float], _RightRefinement] | None:
+        """Return the synchronized right-view component at this left detection."""
+        calibration = self.stereo_calibration
         pair = self._stereo_pairs.get(frame.index)
         if (
             pair is None
@@ -964,14 +974,33 @@ class MMapRawVideoSource:
             projected = calibration.project_distorted_caml_to_distorted_camr(
                 centroid_px
             )
-            refined = self._refine_right_centroid(frame, projected, size_px)
+            refined = self._refine_right_centroid(frame, projected, search_size_px)
             if refined is None:
                 self._stereo_failure("no_local_camr_component")
                 return None
             geometry = (projected, refined)
             self._stereo_geometry_cache[cache_key] = geometry
-        else:
-            projected, refined = geometry
+        return geometry
+
+    def _prepare_stereo_crop_with_processors(
+        self,
+        frame: RawReplayFrame,
+        centroid_px: tuple[float, float],
+        size_px: int,
+        *,
+        allow_padding: bool,
+        allow_resize: bool,
+        left_processor: RawCropProcessor,
+        right_processor: RawCropProcessor | None,
+        include_camr_mask: bool,
+    ) -> StereoCropPreparation | None:
+        if right_processor is None:
+            raise SourceError("synchronized CamR replay has not been configured")
+        geometry = self.locate_stereo_component(frame, centroid_px, size_px)
+        if geometry is None:
+            return None
+        projected, refined = geometry
+        pair = self._stereo_pairs[frame.index]
         refined_centroid = refined.centroid_px
         area_px = refined.area_px
         component_size_px = refined.component_size_px
@@ -1227,8 +1256,8 @@ class MMapRawVideoSource:
                 or native_area > 80_000
                 or native_width < 20
                 or native_height < 20
-                or native_width > 360
-                or native_height > 360
+                or native_width > self.MAX_REFINED_COMPONENT_SIDE_PX
+                or native_height > self.MAX_REFINED_COMPONENT_SIDE_PX
             ):
                 continue
             centre = (
@@ -1435,6 +1464,20 @@ class RawCropProcessor:
         materialize, _width, _height, padded = prepared
         return materialize(), padded
 
+    def extract_region(
+        self, mosaic: np.ndarray, left: int, top: int, width: int, height: int
+    ) -> np.ndarray:
+        """Materialize a complete rectangular sensor ROI with the calibration halo."""
+        right, bottom = left + width, top + height
+        h, w = mosaic.shape
+        if width <= 0 or height <= 0 or min(left, top, w - right, h - bottom) < 0:
+            raise SourceError("requested RAW measurement region exceeds the sensor")
+        x0, y0 = max(0, left - 4), max(0, top - 4)
+        raw = mosaic[y0:min(h, bottom + 4), x0:min(w, right + 4)]
+        return self._process(raw, roi_left=x0, roi_top=y0, source_left=left, source_top=top,
+                             source_right=right, source_bottom=bottom, crop_left=left,
+                             crop_top=top, crop_size=max(width, height), padded=False)
+
     def prepare(
         self,
         mosaic: np.ndarray,
@@ -1623,10 +1666,25 @@ def _raw_green_plane(
     mosaic: np.ndarray,
     stored_lut: np.ndarray,
 ) -> np.ndarray:
-    green_stored = cv2.addWeighted(
-        mosaic[0::2, 1::2], 0.5, mosaic[1::2, 0::2], 0.5, 0.0
-    )
-    return np.ascontiguousarray(stored_lut[green_stored])
+    return np.ascontiguousarray(stored_lut[_average_green_codes(mosaic)])
+
+
+def _average_green_codes(mosaic: np.ndarray) -> np.ndarray:
+    return cv2.addWeighted(mosaic[0::2, 1::2], 0.5, mosaic[1::2, 0::2], 0.5, 0.0)
+
+
+def _opencv_green_plane(mosaic: np.ndarray, stored_lut: np.ndarray) -> np.ndarray:
+    return cv2.LUT(_average_green_codes(mosaic), stored_lut)
+
+
+def _supports_green_lut(stored_lut: np.ndarray) -> bool:
+    # Older OpenCV builds accept only 8-bit lookup indices. Probe the full
+    # sensor code range once when opening the diagnostic source.
+    codes = np.arange(65536, dtype=np.uint16).reshape(256, 256)
+    try:
+        return np.array_equal(cv2.LUT(codes, stored_lut).ravel(), stored_lut)
+    except cv2.error:
+        return False
 
 
 def _read_raw_payload(

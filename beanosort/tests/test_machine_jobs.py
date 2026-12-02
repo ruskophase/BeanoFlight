@@ -26,6 +26,7 @@ class FakeMachine:
     def call(self,endpoint,path,body=None):
         self.calls.append((path,body))
         if self.lost:raise DomainError('LAN disconnected')
+        if path=='/v1/valve-status':return {'ready':getattr(self,'valve_ready',True)}
         if body is not None:
             if 'action' not in body:self.state='paused' if body.get('start_paused') else 'running'
             if 'action' in body:self.state={'pause':'paused','resume':'running','end':'draining','stop':'failed'}[body['action']]
@@ -39,6 +40,31 @@ class FakeMachine:
 def integration(x):
     i=Integration(x.db,x.workflow,Settings(str(x.db.engine.url),x.db.environment,'a'*40))
     i.transport=FakeMachine();return i
+
+
+def test_profiling_manifest_checks_station_and_keeps_provisional_tracks_out_of_stock(system, monkeypatch):
+    i=integration(system)
+    catalog={'machine_id':'fake','sources':[{'id':'live'}],
+             'settings':[{'id':'fixture','values':{}}],'maximum_duration_seconds':60,
+             'measurement_profiles':['stereo_provisional_v2']}
+    monkeypatch.setattr(i,'catalog',lambda:catalog)
+    monkeypatch.setattr(i,'endpoint',lambda:'http://example.invalid')
+    form={'measurement_profile':'stereo_provisional_v2','machine_settings':'fixture','duration_seconds':'60','key':'job'}
+    assert i.prepare_manifest(form)['request']['measurement_profile']=='stereo_provisional_v2'
+    for override in ({'live_cutoff':True},{'image_mode':'stereo'},{'measurement_profile':'unrecognized'}):
+        with pytest.raises(DomainError):
+            i.prepare_manifest(form | override)
+    catalog['measurement_profiles']=[]
+    with pytest.raises(DomainError):
+        i.prepare_manifest(form)
+    op=prepared(system)
+    i.enqueue(system.uid,op,'start','start')
+    i.transport.events=[{'sequence':1,'kind':'shadow_provisional_pair','data':{'bean_sequence':12},
+                         'created_at':'2026-11-21T12:00:00+00:00'},bean_event(2)]
+    i.tick();i.tick()
+    with system.db.read() as s:
+        assert s.scalar(select(func.count(Particle.id)))==1
+        assert s.scalar(select(func.count(MachineEvent.sequence)))==2
 
 
 def bean_event(sequence=1):
@@ -92,6 +118,49 @@ def test_lan_loss_outbox_replay_and_journal_gap(system):
         assert s.scalar(select(func.count(MachineEvent.sequence)))==2
         assert s.scalar(select(func.count(Particle.id)))==1
     assert len([b for _,b in i.transport.calls if b and b.get('action')=='pause'])==1
+
+
+def test_repeat_failure_review_preserves_weighing_and_release(system):
+    from beanosort.models import Audit, Ledger, Reconciliation
+
+    x=system
+    op=prepared(x)
+    machine=integration(x)
+    machine.enqueue(x.uid,op,'start','start')
+    machine.tick()
+    with x.db.read() as s:stale_job=s.get(MachineJob,op)
+    machine.transport.state='failed'
+    machine.tick()
+    client=client_for(x)
+    path='/jobs/'+op
+    review=path+'/machine/review-failure'
+    page=client.get(path)
+    assert review in page.text
+    csrf=token(page)
+
+    def retry(expected):
+        response=client.post(review,data={'csrf':csrf,'accept_incomplete':'on'},follow_redirects=False)
+        assert response.status_code==303 and response.headers['location']==expected
+
+    assert client.post(review,data={'csrf':csrf}).status_code==409
+    retry(path+'/weigh')
+    retry(path+'/weigh')
+    assert review not in client.get(path).text
+    x.workflow.transition(x.uid,op,'awaiting_reconciliation',drained=True)
+    retry(path+'/weigh')
+    x.reconcile(op,selected='0',pass_through='0',remainder='1')
+    retry(path)
+    x.workflow.release(x.uid,op,accept_estimates=True,reason='Reviewed interrupted test')
+    retry(path)
+    machine.sync(stale_job)
+    page=client.get(path)
+    assert '<h1>Completed</h1>' in page.text and review not in page.text
+    with x.db.read() as s:
+        assert s.get(MachineJob,op).state=='failed'
+        assert s.get(Operation,op).release_status=='released'
+        assert s.scalar(select(func.count()).select_from(Reconciliation).filter_by(operation_id=op))==1
+        assert s.scalar(select(func.count()).select_from(Audit).filter_by(operation_id=op,action='machine_failure_reviewed'))==1
+        assert sorted(s.scalars(select(Ledger.delta_mg).filter_by(operation_id=op)))==[-1000000,1000000]
 
 
 def test_machine_html_and_legacy_bypass_rejected(system):

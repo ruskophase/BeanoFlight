@@ -13,6 +13,7 @@ from beanosort.quantities import DomainError
 from beanosort.segments import change_containers,collections,current,particle_filter,record_weight
 from beanosort.service import available,balance
 from beanosort.weighing import build_review,weighing_context
+from beanosort.weighing_history import last_container_weights
 from test_occupied_destinations import empty
 from test_web import client_for,token
 from test_references import reference
@@ -64,12 +65,20 @@ def test_selected_swap_keeps_pass_collection_and_reconciles_four_vessels(system)
     assert x.workflow.simulate_next(x.uid,run,replay_first=True)==0
     x.finish(op)
     review,form=reviewed(x,op,{'selected_2':'13.5','pass_through':'4.5','remainder':'0.5'})
+    with x.db.read() as s:
+        previous=last_container_weights(s,[first.container_id,replacement])
+        assert previous[first.container_id].gross_mg==3500000 and previous[first.container_id].source=='Removed collection'
+        assert replacement not in previous
     assert form['gross_selected']=='3.500'
     assert len(review['rows'])==4 and review['discrepancy_mg']==0
     rid=x.workflow.reconcile(x.uid,'segmented-weights',op,review['data'])
     assert x.workflow.reconcile(x.uid,'segmented-weights',op,review['data'])==rid
     x.workflow.release(x.uid,op,accept_estimates=True,reason='Reviewed all four containers')
     with x.db.read() as s:
+        previous=last_container_weights(s,[source_bin,first.container_id,replacement,data['pass_through_id']])
+        assert {cid:row.gross_mg for cid,row in previous.items()}=={
+            source_bin:500000,first.container_id:3500000,replacement:13500000,data['pass_through_id']:4500000}
+        assert previous[replacement].source=='Reconciliation'
         assert {o.stream:o.mass_mg for o in s.scalars(select(Output).filter_by(operation_id=op))}=={'selected':3000000,'selected_2':13000000,'pass_through':4000000}
         assert s.scalar(select(func.sum(Ledger.delta_mg)))==20000000
         profiles={p.stream:p.data for p in s.scalars(select(Profile).filter_by(operation_id=op))}

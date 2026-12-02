@@ -23,6 +23,17 @@ def observation(
 
 
 class TrackingTests(unittest.TestCase):
+    def test_preview_keeps_a_provisional_position_out_of_the_active_track(self):
+        manager = TrackManager(top_y_mm=-37, bottom_y_mm=37, run_id="preview")
+        first, = manager.update((observation(0, 0, 1, -31),), 0)
+        when = 16_666_667
+        missed, = manager.update((), when)
+        self.assertIsNone(manager.preview_update(first.bean_ref, observation(1, when, 1000, -18)))
+        candidate = manager.preview_update(first.bean_ref, observation(1, when, 1.3, -18))
+        self.assertEqual(candidate.hits, 2)
+        self.assertEqual(manager._active[first.bean_ref].snapshot(), missed)
+        self.assertEqual(missed.status, TrackStatus.TENTATIVE)
+
     def test_id_is_immediate_and_confirms_on_second_observation(self):
         manager = TrackManager(top_y_mm=-37.0, bottom_y_mm=37.0, run_id="abc12345")
         first = manager.update((observation(0, 0, 1.0, -31.0),), 0)

@@ -51,3 +51,12 @@ main.population-focus-page{max-width:none}
 .population-focus .inspector-views small{font-size:12px}
 .population-focus .bean-colour-swatch{height:36px}
 .population-focus .inspection-beans{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px}
+
+.cutoff-chart:not([hidden]){display:flex;align-items:stretch;gap:1px;height:112px;border-bottom:1px solid var(--line)}
+.cutoff-chart button{position:relative;flex:1 1 0;min-width:0;padding:0;background:transparent;border:0;border-radius:0}
+.cutoff-chart button::after{content:"";position:absolute;bottom:0;left:0;right:0;height:var(--bar-height);background:#64748b}
+.cutoff-chart button.matched::after,.cutoff-chart button:hover::after{background:#206a55}
+.cutoff-chart button:focus-visible{outline:2px solid currentColor}
+.cutoff-axis{font-size:.87rem}
+.cutoff-photos{display:flex;flex-wrap:wrap;gap:.5rem}
+.cutoff-photos img{width:90px;height:90px;object-fit:contain}

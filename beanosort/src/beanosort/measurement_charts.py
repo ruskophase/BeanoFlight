@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from .models import Assignment, Container, MachineJob, Operation, Particle, Profile, Run, SortingCollection, Version
 from .quantities import DomainError
+from .sorting_modes import VALVE_RECIPES
 
 METRICS = {
     'lab_l': {'title':'Lightness','unit':'CIE L*','step':1},
@@ -18,10 +19,14 @@ METRICS = {
 
 def profile_url(session, profile):
     """Derive links for old immutable profiles; do not backfill evidence rows."""
-    if not session.get(MachineJob, profile.operation_id):return None
+    job=session.get(MachineJob,profile.operation_id)
+    if not job:return None
     data=profile.data
     if profile.stream in {'remainder','retained'}:return None
     stream=data.get('logical_stream') or data.get('applies_to') or profile.stream
+    if job.request.get('recipe') in VALVE_RECIPES and stream in {'selected','pass_through','run'}:
+        cohort='input' if stream=='run' else stream
+        return f'/jobs/{profile.operation_id}/measurements?population={cohort}&profile_id={profile.id}&scope=run'
     if stream not in {'run','pass_through'}:return None
     return f'/jobs/{profile.operation_id}/measurements?population={"input" if stream=="run" else "pass_through"}&profile_id={profile.id}'
 
@@ -49,6 +54,7 @@ def _run_context(session, operation_id, profile_id=''):
             if condition is None:raise DomainError('Collection association is unknown; a per-bin chart cannot be established')
             query=query.where(condition)
     rows=[{'id':pid,'key':key,'sequence':seq,'features':features,'passed':choice=='pass' and action=='not_issued',
+           'targeted':choice=='selected' and action=='attempted',
            'bean_sequence':bean,'operation_id':operation_id,'run_id':run.id}
           for pid,key,seq,features,choice,action,bean in session.execute(query.order_by(Particle.source_sequence))]
     frozen_count=profile.data.get('counts',{}).get('tracked') if profile else None
@@ -62,11 +68,12 @@ def _run_context(session, operation_id, profile_id=''):
             'container':linked,'recipe':session.get(Version,operation.recipe_id),'rows':rows}
 
 
-def context(session, operation_id, profile_id='', scope='population'):
+def context(session, operation_id, profile_id='', scope='population', *, include_histograms=True):
     if scope not in {'population','run'}:raise DomainError('Choose population evidence or this run only')
     ctx=_run_context(session,operation_id,profile_id);sources=[ctx];limitations=[];seen={profile_id} if profile_id else set()
     profile=ctx['profile']
-    combined=bool(scope=='population' and profile and profile.data.get('destination_combination'))
+    selective=ctx['machine_job'].request.get('recipe') in VALVE_RECIPES
+    combined=bool(not selective and scope=='population' and profile and profile.data.get('destination_combination'))
     while combined and profile.data.get('destination_combination'):
         before=profile.data['destination_combination'];prior_id=before.get('previous_profile_id')
         if not prior_id:
@@ -76,7 +83,8 @@ def context(session, operation_id, profile_id='', scope='population'):
         seen.add(prior_id);previous=session.get(Profile,prior_id)
         if not previous or previous.portion_id!=before.get('previous_portion_id') or previous.created_at>profile.created_at:
             raise DomainError('The pinned earlier contents profile does not match this contribution history')
-        if not profile_url(session,previous):
+        earlier_machine=session.get(MachineJob,previous.operation_id)
+        if not profile_url(session,previous) or (earlier_machine and earlier_machine.request.get('recipe') in VALVE_RECIPES):
             limitations.append({'portion_id':previous.portion_id,'reason':'Earlier contents have no independently scoped machine observations'})
             break
         try:prior=_run_context(session,previous.operation_id,previous.id)
@@ -88,7 +96,9 @@ def context(session, operation_id, profile_id='', scope='population'):
         for row in source['rows']:
             if row['passed'] and row['id'] not in used:previous_rows.append(row);used.add(row['id'])
     latest=ctx['rows'];rows=previous_rows+latest
-    report=population_report(latest,previous_rows=previous_rows if combined else None)
+    report=population_report(latest,previous_rows=previous_rows if combined else None,selective=selective) if include_histograms else {}
+    if include_histograms and selective:
+        report['recipe'] = {'relation': ctx['recipe'].data.get('relation'), 'version_id': ctx['recipe'].id}
     contexts=[]
     for source in sources:
         p=source['profile'];job=source['machine_job']
@@ -104,10 +114,10 @@ def context(session, operation_id, profile_id='', scope='population'):
     signatures={(source['machine_job'].request.get('machine_id'),
                  (source['machine_job'].request.get('configuration') or {}).get('id'),
                  source['machine_job'].request.get('settings_sha256'),source['machine_job'].request.get('source')) for source in sources}
-    return {**ctx,'rows':rows,'report':report,'evidence_sources':contexts,'combined_evidence':combined,
+    return {**ctx,'selective':selective,'rows':rows,'report':report,'evidence_sources':contexts,'combined_evidence':combined,
         'evidence_limitations':limitations,'scope':scope,'mixed_configuration':len(signatures)>1,
         'scope_ids':{'input':{row['id'] for row in latest},'pass_through':{row['id'] for row in rows if row['passed']},
-                     'previous':{row['id'] for row in previous_rows}}}
+                     'selected':{row['id'] for row in latest if row['targeted']},'previous':{row['id'] for row in previous_rows}}}
 
 
 def value(row, key):
@@ -118,7 +128,7 @@ def value(row, key):
     return number if math.isfinite(number) else None
 
 
-def population_report(rows, *, previous_rows=None):
+def population_report(rows, *, previous_rows=None, selective=False):
     universe=(previous_rows or [])+rows
     definitions={}
     for key,spec in METRICS.items():
@@ -132,6 +142,7 @@ def population_report(rows, *, previous_rows=None):
             'method':'one retained feature aggregate per tracked bean within its source run; count weighting; bins [lower, upper)'}
     populations={}
     subsets=[('input',rows),('observed_pass_through',[row for row in universe if row['passed']])]
+    if selective:subsets.append(('observed_selected',[row for row in rows if row['targeted']]))
     if previous_rows is not None:subsets.append(('observed_previous',previous_rows))
     for name,subset in subsets:
         histograms={};unknown={}
@@ -145,6 +156,7 @@ def population_report(rows, *, previous_rows=None):
         populations[name]={'count':len(subset),'histograms':histograms,'unknown':unknown}
     series=[{'key':'input','title':'Tracked run observations','colour':'#64748b'},
             {'key':'pass_through','title':'Intended Pass-through','colour':'#bc6414'}]
+    if selective:series += [{'key':'selected','title':'Controller-reported successful valve cycles','colour':'#206a55'}]
     if previous_rows is not None:series=[
         {'key':'input','title':'Latest addition observations','colour':'#64748b'},
         {'key':'previous','title':'Earlier contents observations','colour':'#206a55'},
@@ -154,7 +166,7 @@ def population_report(rows, *, previous_rows=None):
         'definitions':definitions,'populations':populations,'recipe':{'relation':'pass_all'},
         'series':series,'combined_contribution_evidence':previous_rows is not None,
         'basis':'image-derived per-track aggregates; all tracked records in the denominator; missing features remain unknown',
-        'physical_confirmation':False,'physical_census':False,'unresolved_routing':sum(not row['passed'] for row in rows)}
+        'physical_confirmation':False,'physical_census':False,'unresolved_routing':sum(not row['passed'] and not row.get('targeted') for row in rows)}
 
 
 def inspect(session, ctx, *, feature, bucket, population, basis, page):
@@ -196,7 +208,7 @@ def inspect(session, ctx, *, feature, bucket, population, basis, page):
         'page':page,'pages':pages,'items':items,'run_id':ctx['run'].id,'physical_confirmation':False,
         'evidence_label':('Image-derived observations across contributions; each record and photograph retain their source run. ' if ctx['combined_evidence'] else
             'Image-derived aggregates from live camera observations. ' if live else 'Image-derived aggregates from recorded replay; not a present physical passage. ')+
-            'Pass-through membership is intended, not chute-verified. Colour swatches use recorded per-camera RGB statistics. '+
+            'Output arrival has no chute verification. Colour swatches use recorded per-camera RGB statistics. '+
             'Available photos show the earliest saved crop pair for each track; chart values may aggregate several frames. Photos do not verify container arrival.'}
 
 

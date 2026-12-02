@@ -9,6 +9,6 @@
 {% else %}<p>Machine: {{ connection.host }} · port {{ connection.port }}. An administrator or supervisor can change this connection.</p>{% endif %}
 <p class="muted">Machine service: {{ connection.url }}. The address is reached from the BeanoSort server. Release control before changing it.</p>
 </section>
-<p>After manual preparation, release control here, then <a href="/jobs/new">prepare an All Pass-through job</a>. Machine jobs keep control independently of the browser and stop feeding at their specified duration.</p><iframe class="sorter-controls-frame" src="/sorter-controls/panel" title="Manual sorter control panel" data-sorter-frame></iframe>
+<p>After manual preparation, release control here, then <a href="/jobs/new">prepare a sorting job</a>. Machine jobs keep control independently of the browser and stop feeding at their specified duration.</p><iframe class="sorter-controls-frame" src="/sorter-controls/panel" title="Manual sorter control panel" data-sorter-frame></iframe>
 <script src="/static/sorter_controls_frame.js" defer></script>
 {% endblock %}

@@ -29,7 +29,7 @@ def validate_request(data):
         elif key=='width':
             if type(value) is not int or value not in (640,1280):raise ValueError('Choose 640 or 1280 width')
         elif key=='fps':number(value,1,200,'fps')
-        elif key=='exposure_ms':number(value,.1,100,'exposure')
+        elif key=='exposure_ms':number(value,.05,100,'exposure')
         elif key=='preview_fps':number(value,1,60,'preview fps',integer=True)
         elif type(value) is not bool:raise ValueError('Invalid camera option '+key)
 

@@ -10,6 +10,8 @@ def main():
     artifacts=ROOT/'var/qa/machine-jobs';artifacts.mkdir(parents=True,exist_ok=True)
     state={'job':None,'state':'prepared','active':0.,'last':time.monotonic(),'events':[],'commands':[]}
     settings=json.loads((ROOT/'src/beanosort/static/sorter_candidate_settings.json').read_text())
+    motor_calls=[]
+    motors={'speed_sps':90,'duty_percent':28,'revision':0,'available':True}
     token=secrets.token_urlsafe(40)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*a):pass
@@ -20,7 +22,14 @@ def main():
             data=json.loads(self.rfile.read(int(self.headers['Content-Length']))) if self.command=='POST' else None
             if self.path=='/v1/catalog':
                 result={'machine_id':'fake-browser','configuration':{},'settings':[{'id':'test-bundle','name':settings['name'],'values':settings}],
-                    'sources':[{'id':'live','name':'Live cameras','physical':True}],'maximum_duration_seconds':1800,'maximum_pause_seconds':600}
+                    'recipes':['all_pass_through','select_all_v1','live_cutoff_v1'],
+                    'sources':[{'id':'live','name':'Live cameras','physical':True},{'id':'archive','name':'Archive','physical':False}],'measurement_profiles':['stereo_provisional_v2'],'maximum_duration_seconds':1800,'maximum_pause_seconds':600}
+            elif self.path.endswith('/motors'):
+                motor_calls.append(data)
+                if data:
+                    motors.update(speed_sps=data['speed_sps'],duty_percent=data['duty_percent'],revision=1)
+                    result={'state':'acknowledged','outcomes':{'speed_sps':'acknowledged','duty_percent':'acknowledged'}}
+                else:result=motors
             else:
                 tick=time.monotonic()
                 if state['state']=='running':state['active']+=tick-state['last']
@@ -34,7 +43,8 @@ def main():
                 if state['job'] and state['active']>=state['job']['duration_seconds']:state['state']='completed'
                 status={'state':state['state'],'active_seconds':state['active'],'elapsed_seconds':state['active']+1,
                     'cursor':len(state['events']),'final_sequence':len(state['events']) if state['state'] in {'completed','failed'} else None,
-                    'metrics':{'tracked_beans':1,'measurements':2,'beans_with_colour':1,'beans_with_volume':1},'pause_drained':True}
+                    'metrics':{'tracked_beans':1,'measurements':1,'beans_with_colour':1,'provisional_stereo_tracks':2},
+                    'measurement_profile':(state['job'] or {}).get('measurement_profile'),'pause_drained':True}
                 if '/events?' in self.path:
                     after=int(self.path.split('after=')[1].split('&')[0]);result={'status':status,'events':[e for e in state['events'] if e['sequence']>after]}
                 else:result=status
@@ -75,14 +85,45 @@ print(json.dumps({'portion':p,'receiver':b}))
                     page.on('pageerror',lambda e:errors.append(str(e)))
                     page.goto(url+'/login');page.get_by_label('Username',exact=True).fill('browser');page.get_by_label('Password',exact=True).fill(password);page.get_by_role('button',name='Sign in',exact=True).click()
                     page.goto(url+'/jobs/new');page.locator('[name=portion_id]').select_option(ids['portion'])
-                    option=page.locator('[name=recipe_id] option[data-machine-recipe=true]').get_attribute('value')
-                    page.locator('[name=recipe_id]').select_option(option)
+                    recipes=page.locator('[name=recipe_id]')
+                    recipes.select_option(recipes.locator('option[data-select-all=true]').get_attribute('value'))
+                    expect(page.locator('#machine-prepare')).to_be_visible()
+                    expect(page.locator('[name=selected_id]')).to_be_visible()
+                    expect(page.locator('[name=pass_through_id]')).to_be_visible()
+                    expect(page.locator('[name=cutoff_value]')).to_be_hidden()
+                    expect(page.locator('[name=measurement_profile]')).to_be_disabled()
+                    assert page.locator('[name=machine_source] option[value=archive]').evaluate('option => option.disabled && option.hidden')
+                    hopper=recipes.locator('option[data-machine-recipe=true][data-hopper-emptying=true]')
+                    recipes.select_option(hopper.get_attribute('value'))
                     expect(page.locator('#machine-prepare')).to_be_visible();expect(page.locator('[name=selected_id]')).to_be_hidden()
                     page.locator('[name=pass_through_id]').select_option(ids['receiver']);page.locator('[name=duration_seconds]').fill('10')
-                    page.get_by_label('No image saves',exact=True).check();page.locator('[name=ready]').check()
+                    profile=page.locator('[name=measurement_profile]')
+                    profile.check()
+                    page.get_by_label('Save stereo bean crops',exact=True).check()
+                    expect(profile).to_be_disabled()
+                    page.get_by_label('No image saves',exact=True).check()
+                    expect(profile).not_to_be_checked();profile.check();page.locator('[name=ready]').check()
                     page.screenshot(path=str(artifacts/'prepare.png'),full_page=True)
                     page.get_by_role('button',name='Validate & reserve',exact=True).click();joburl=page.url
                     page.get_by_role('button',name='START',exact=True).click();expect(page.locator('[data-machine-state]')).to_have_text('running',timeout=15000)
+                    expect(page.locator('[data-machine-coverage]')).to_contain_text('2 provisional tracks')
+                    assert state['job']['measurement_profile']=='stereo_provisional_v2'
+                    with page.expect_popup() as popup:
+                        page.get_by_role('link',name='Adjust feed motors').click()
+                    tab=popup.value
+                    expect(tab.get_by_label('Vibration motor PWM (%)')).to_have_value('28')
+                    tab.get_by_label('Vibration motor PWM (%)').fill('29.5')
+                    tab.get_by_label('Conveyor speed (steps/s)').fill('112')
+                    tab.get_by_role('heading',name='Feed motor settings').click()
+                    tab.wait_for_timeout(1200)
+                    assert motor_calls==[None]  # No polling or commands while editing.
+                    tab.get_by_role('button',name='Update values').click()
+                    expect(tab.get_by_role('status')).to_contain_text('Controller acknowledged the update')
+                    tab.reload()
+                    expect(tab.get_by_label('Conveyor speed (steps/s)')).to_have_value('112')
+                    assert len([call for call in motor_calls if call is not None])==1
+                    assert motors['duty_percent']==29.5
+                    tab.close()
                     page.get_by_role('button',name='PAUSE',exact=True).click();expect(page.locator('[data-machine-state]')).to_have_text('paused',timeout=15000)
                     before=state['active'];time.sleep(1.5);assert abs(state['active']-before)<.2
                     page.close();time.sleep(.7);page=context.new_page();page.goto(joburl)

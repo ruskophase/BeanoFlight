@@ -117,9 +117,7 @@ def main():
                     page.goto(original_job_path)
                     page.get_by_role('link', name='Open corrected job', exact=True).click()
                     assert page.url == corrected_job_path
-                    page.locator('summary').filter(has_text='Delete this prepared job').click()
-                    page.locator('[name="confirm_unstarted"]').check()
-                    page.get_by_role('button', name='Delete prepared job & release containers', exact=True).click()
+                    page.get_by_role('button', name='Cancel job & release reservations', exact=True).click()
                     page.get_by_role('link', name='Prepare sorting', exact=True).click()
                     # The same source and bins are available immediately after deletion.
                     page.locator('[name="portion_id"]').select_option(source)

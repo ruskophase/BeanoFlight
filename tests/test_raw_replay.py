@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import cv2
 import lz4.block
@@ -13,14 +14,25 @@ from beanoflight.detection import DetectorSettings, RawGreenDetector
 from beanoflight.source import (
     MMapRawVideoSource,
     SourceError,
+    _opencv_green_plane,
     _raw_green_plane,
     _raw_single_green_plane,
     _stored_value_lut,
+    _supports_green_lut,
     find_raw_bundle,
 )
 
 
 class RawReplayTests(unittest.TestCase):
+    def test_opencv_green_lookup_matches_pitched_raw_and_legacy_fallback(self):
+        rng = np.random.default_rng(1522)
+        table = rng.integers(0, 256, size=65536, dtype=np.uint8)
+        mosaic = rng.integers(0, 65536, size=(100, 156), dtype=np.uint16)[:, 4:148]
+        if _supports_green_lut(table):
+            np.testing.assert_array_equal(_opencv_green_plane(mosaic, table), _raw_green_plane(mosaic, table))
+        with patch("cv2.LUT", side_effect=cv2.error("16-bit input unsupported")):
+            self.assertFalse(_supports_green_lut(table))
+
     def test_precomposed_stored_lut_preserves_decoded_green_values(self):
         decoded_lut = np.arange(1_024, dtype=np.uint16)
         stored_lut = _stored_value_lut(decoded_lut, 4)

@@ -20,6 +20,11 @@ _SRGB_TO_LINEAR = np.where(
 ).astype(np.float32)
 
 
+def warm_up_lab_conversion():
+    """Initialize the uint8 CPU conversion shared by both measurement paths."""
+    cv2.cvtColor(np.zeros((32, 1, 3), dtype=np.uint8), cv2.COLOR_BGR2LAB)
+
+
 @dataclass(frozen=True, slots=True)
 class FeatureMeasurement:
     values: dict[str, float]

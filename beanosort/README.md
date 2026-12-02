@@ -191,7 +191,7 @@ versioned in the configuration audit history; no schema migration is needed.
 The panel copies the existing ESP Web Controller's controls: paired camera
 triggering, illumination, vibration frequency/duty/direction, conveyor
 speed/acceleration/direction, high-speed triggering, valve-channel test and stop
-buttons. Its copied **Candidate 3** preset loads drafts only; Apply and Start
+buttons. Its S3 **Candidate 5** preset loads drafts only; Apply and Start
 remain separate operations. Status updates preserve edited fields.
 
 Viewing the panel reads status without acquiring control or changing outputs.

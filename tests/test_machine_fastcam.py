@@ -4,7 +4,7 @@ import threading
 import time
 import pytest
 
-from beanoflight.machine_jobs.fastcam import ScheduledCapture,defaults,validate
+from beanoflight.machine_jobs.fastcam import CAMERAS_180,PRESET_180,ScheduledCapture,defaults,validate
 
 
 def plan(external=True):
@@ -15,6 +15,7 @@ def plan(external=True):
 
 
 class Camera:
+    client_id='beanosort-job:test'
     def __init__(self,busy=False,fail=None):
         self.calls=[];self.fail=fail
         self.status={'camera_running':busy,'camera_ready':busy,'recording':False,'armed':False,'finishing':False,
@@ -23,7 +24,13 @@ class Camera:
         self.calls.append((path,body,threading.current_thread().name))
         if self.fail is not None and body and self.fail==body.get('command'):raise RuntimeError('Synthetic lost acknowledgement')
         if path=='state':return {'high_speed':{**plan()['trigger'],'available':True,'enabled':False,'frequency_hz':178.5}}
-        if path=='fastcam/settings':self.status['settings']=deepcopy(body)
+        if path=='fastcam/job/open':
+            previous='disarmed' if self.status['camera_running'] else 'stopped'
+            self.status.update(settings=deepcopy(body),camera_running=True,camera_ready=True,
+                job_session={'id':self.client_id,'desktop':'open','handoff':{'previous_state':previous}})
+        if path=='fastcam/job/close':
+            self.status.update(camera_running=False,camera_ready=False,recording=False,armed=False,
+                job_session={'id':None,'desktop':'closed'})
         if path=='fastcam/command':
             command=body['command']
             if command=='start':self.status.update(camera_running=True,camera_ready=True)
@@ -54,7 +61,8 @@ def test_ten_to_forty_window_is_independent_and_repeat_begin_does_not_reset_cloc
     assert status['actual_start_seconds']==10 and status['actual_stop_requested_seconds']==40
     assert status['camera_report']['video_path']=='/test/capture.avi' and not status['ended_early']
     commands=[body['command'] for path,body,_ in camera.calls if path=='fastcam/command']
-    assert commands==['start','arm' if external else 'record','disarm' if external else 'stop','stop_camera']
+    assert commands==['arm' if external else 'record','disarm' if external else 'stop']
+    assert [path for path,_,_ in camera.calls if path.startswith('fastcam/job/')]==['fastcam/job/open','fastcam/job/close']
     triggers=[body for path,body,_ in camera.calls if path=='high-speed/enabled']
     assert triggers==([{'enabled':True},{'enabled':False}] if external else [])
     assert all(name=='fastcam-schedule' or (name=='fastcam-monitor' and path=='fastcam/status' and body is None)
@@ -72,10 +80,10 @@ def test_end_cleans_up_and_records_a_shortened_or_unstarted_window(started):
     assert capture.snapshot()['state']==('interrupted' if started else 'cancelled')
 
 
-def test_existing_camera_is_not_taken_over_and_uncertain_activation_is_never_retried():
+def test_open_preview_is_replaced_and_uncertain_activation_is_never_retried():
     camera=Camera(busy=True);capture=ScheduledCapture(camera,plan(),lambda *args:None)
-    with pytest.raises(RuntimeError,match='already in use'):capture.prepare()
-    capture.finish();assert all(body is None for _,body,_ in camera.calls)
+    capture.prepare();assert capture.snapshot()['camera_handoff']['previous_state']=='disarmed'
+    capture.finish();assert camera.status['job_session']['desktop']=='closed'
     clock=[100.];camera=Camera(fail='arm');capture=ScheduledCapture(camera,plan(),lambda *args:None,clock=lambda:clock[0])
     capture.prepare();capture.begin(100);clock[0]=110;capture.thread.join(3)
     assert capture.snapshot()['state']=='failed' and 'lost acknowledgement' in capture.snapshot()['error']
@@ -96,11 +104,11 @@ def test_plan_validation_rejects_bad_windows_replay_and_trigger_configuration():
     with pytest.raises(ValueError):validate(p,60,'live',cameras)
 
 
-def test_unconfirmed_settings_fail_before_camera_start():
+def test_unconfirmed_settings_release_camera_before_feeding():
     class WrongSettings(Camera):
         def request(self,path,body=None):
             result=super().request(path,body)
-            if path=='fastcam/settings':result['settings']['fps']=10
+            if path=='fastcam/job/open':result['settings']['fps']=10
             return result
     camera=WrongSettings();capture=ScheduledCapture(camera,plan(),lambda *args:None)
     with pytest.raises(RuntimeError,match='confirm the requested'):capture.prepare()
@@ -191,9 +199,63 @@ def test_previous_session_error_in_settings_response_does_not_fail_new_recording
     class OldError(Camera):
         def request(self,path,body=None):
             status=super().request(path,body)
-            if path=='fastcam/settings':status['error']='Previous recording failed'
+            if path=='fastcam/job/open':status['error']='Previous recording failed'
             return status
     clock=[100.];capture=ScheduledCapture(OldError(),plan(False),lambda *args:None,clock=lambda:clock[0])
     capture.prepare();capture.begin(100);clock[0]=110;wait(capture,'recording')
     clock[0]=140;capture.thread.join(3)
     assert capture.snapshot()['state']=='completed'
+
+
+def test_sub_100_us_shutter_and_independent_flash_timing():
+    p=plan()
+    p['settings']['exposure_ms']=.066
+    p['trigger'].update(pulse_us=750,flash_delay_us=800,flash_spacing_us=550)
+    camera={'frame_rate_hz':60,'strobe_lead_us':250,'trigger_low_us':50,'strobe_lag_us':10}
+    validate(p,60,'live',camera)
+    p['trigger']['flash_spacing_us']=100
+    with pytest.raises(ValueError,match='spacing'):validate(p,60,'live',camera)
+
+
+@pytest.mark.parametrize('end',[40,60])
+def test_regular_180_preset_records_the_requested_window(end):
+    p=plan()
+    p['end_seconds']=end
+    p['settings'].update(PRESET_180['settings'])
+    p['trigger'].update(PRESET_180['trigger'])
+    validate(p,60,'live',CAMERAS_180)
+    class PresetCamera(Camera):
+        def request(self,path,body=None):
+            result=super().request(path,body)
+            if path=='state':
+                result['high_speed'].update(p['trigger'],fixed_frequency_hz=90,frequency_hz=179.9964)
+            return result
+    camera=PresetCamera();clock=[100.]
+    capture=ScheduledCapture(camera,p,lambda *args:None,clock=lambda:clock[0])
+    capture.prepare();capture.begin(100)
+    clock[0]=110;wait(capture,'recording')
+    clock[0]=100+end;capture.thread.join(3)
+    result=capture.snapshot()
+    assert result['state']=='completed' and not result['ended_early']
+    assert result['actual_start_seconds']==10 and result['actual_stop_requested_seconds']==end
+    assert result['trigger_report']['alternate_offset_us']==0
+    assert [b['enabled'] for path,b,_ in camera.calls if path=='high-speed/enabled']==[True,False]
+    p['trigger']['alternate_offset_us']=500
+    with pytest.raises(ValueError,match='offset'):validate(p,60,'live',CAMERAS_180)
+
+
+def test_desktop_failure_or_lost_open_reply_closes_owned_camera_without_arming():
+    class Broken(Camera):
+        def request(self,path,body=None):
+            result=super().request(path,body)
+            if path=='fastcam/job/open' and self.fail=='lost':raise TimeoutError('lost job open acknowledgement')
+            if path=='fastcam/status':result['job_session']['desktop']='closed'
+            return result
+    for fail in ('lost','desktop'):
+        camera=Broken(fail=fail)
+        capture=ScheduledCapture(camera,plan(False),lambda *args:None)
+        with pytest.raises(RuntimeError):capture.prepare()
+        capture.finish()
+        assert [p for p,_,_ in camera.calls if p.startswith('fastcam/job/')]==['fastcam/job/open','fastcam/job/close']
+        assert not any(p=='fastcam/command' for p,_,_ in camera.calls)
+        assert camera.status['job_session']['desktop']=='closed' and not camera.status['camera_running']

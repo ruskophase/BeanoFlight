@@ -3,6 +3,7 @@
   const dialog = document.querySelector('[data-workflow-busy]');
   if (!dialog) return;
   const title = dialog.querySelector('[data-busy-title]');
+  const pendingCancel = dialog.querySelector('[data-cancel-pending]');
   const main = document.querySelector('main');
   let active = false;
   let previousFocus;
@@ -19,6 +20,7 @@
   function reset() {
     active = false;
     if (dialog.open) dialog.close();
+    if (pendingCancel) pendingCancel.hidden = true;
     main?.removeAttribute('aria-busy');
     if (previousFocus?.isConnected) previousFocus.focus();
     previousFocus = null;
@@ -64,6 +66,11 @@
     if (event.defaultPrevented) return;
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
+    if (form === pendingCancel) {
+      pendingCancel.hidden = true;
+      title.textContent = 'Cancelling preparation and releasing reservations…';
+      return;
+    }
     // Inputs named "method" or "target" shadow DOM properties on these forms.
     const method = (form.getAttribute('method') || 'get').toLowerCase();
     const target = form.getAttribute('target');
@@ -71,6 +78,11 @@
     const url = new URL(form.getAttribute('action') || window.location.href, window.location.href);
     if (url.origin !== window.location.origin) return;
     if (active) { event.preventDefault(); return; }
+    const ticket = form.elements.namedItem('preparation_ticket');
+    if (ticket && pendingCancel) {
+      pendingCancel.elements.preparation_ticket.value = ticket.value;
+      pendingCancel.hidden = false;
+    }
     show(formMessage(form, url));
   });
 

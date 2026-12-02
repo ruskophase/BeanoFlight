@@ -6,6 +6,7 @@
   "data_root": "/srv/beano/machine-jobs",
   "token_file": "/srv/beano/private/job-api-token",
   "settings_file": "/path/to/ESP_Web_controller/app/static/candidate-settings.json",
+  "settings_files": ["/path/to/ESP_Web_controller/app/static/candidate-settings.json", "/path/to/ESP_Web_controller/app/static/candidate-settings-s3-v5.json", "/path/to/ESP_Web_controller/app/static/candidate-settings-s3-v4.json", "/path/to/ESP_Web_controller/app/static/candidate-settings-s3-v3.json"],
   "calibration_pack": "/path/to/final-product-calibration-pack",
   "nozzle_map": "/path/to/active-wired-nozzle-map.json",
   "maximum_pause_seconds": 600,

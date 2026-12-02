@@ -5,6 +5,7 @@ if (populationData) {
   const basis = document.querySelector('[data-population-basis]');
   const scale = document.querySelector('[data-population-scale]');
   const tooltip = document.querySelector('[data-chart-tooltip]');
+  const tooltipHint = tooltip.textContent;
   const explorer = document.querySelector('[data-population-explorer]');
   const focusFeature = explorer.dataset.focusFeature || '';
   const view = new URLSearchParams(window.location.search);
@@ -26,6 +27,7 @@ if (populationData) {
   const ns = 'http://www.w3.org/2000/svg';
   const number = value => Number(value).toLocaleString(undefined, {maximumFractionDigits: 3});
   const keyboardBins = new Map();
+  let lastInterval = null;
   let selection = null, controller = null, requestId = 0;
   function visible() { return series.filter(s => toggles.some(t => t.dataset.populationToggle === s.key && t.checked)); }
   function populationKey(key) { return key === 'input' ? key : basis.value+'_'+key; }
@@ -147,18 +149,20 @@ if (populationData) {
     }
   }
   function inspect(feature, bucket, population) {
+    lastInterval = {feature,bucket};
     selection = {feature,bucket,population};
     loadInspection();
     if (window.matchMedia(`(max-width: ${focusFeature?1050:950}px)`).matches) inspector.scrollIntoView({block:'start'});
   }
-  function describeBin(feature, bucket) {
-    const spec = report.definitions[feature];
-    tooltip.textContent = `${spec.title} [${number(spec.edges[bucket])}, ${number(spec.edges[bucket+1])}) ${spec.unit}: ` +
-      visible().map(s => `${s.title} ${number(report.populations[populationKey(s.key)].histograms[feature][bucket])}`).join(' · ') +
-      ` (${report.measurement_evidence ? 'recorded image-derived features; intended output membership' : (report.combination || report.single_population) ? 'retained composition estimate' : basis.value === 'expected' ? 'expected outputs' : 'synthetic destination outcomes'}).`;
-  }
   function render() {
     const shown = visible();
+    const percentage = scale.value === 'percent';
+    const unitLabel = scale.selectedOptions[0].textContent;
+    const axisValue = value => number(value) + (percentage ? '%' : '');
+    if (!shown.length) {
+      lastInterval = null;
+      tooltip.textContent = tooltipHint;
+    }
     for (const option of chooser.options) option.disabled = !shown.some(s => s.key === option.value);
     if (selection) chooser.value = selection.population;
     for (const svg of document.querySelectorAll('[data-population-chart]')) {
@@ -170,17 +174,18 @@ if (populationData) {
       const x = value => left+(value-edges[0])/(edges[edges.length-1]-edges[0])*(right-left);
       const values = shown.map(s => {
         const pop = report.populations[populationKey(s.key)];
-        return pop.histograms[feature].map(value => scale.value === 'percent' ?
+        return pop.histograms[feature].map(value => percentage ?
           (Number(pop.count) ? Number(value)/Number(pop.count)*100 : null) : Number(value));
       });
       const max = Math.max(1,...values.flat().filter(v => v !== null))*1.08;
       const y = value => bottom-value/max*(bottom-top);
       svg.replaceChildren();
-      svg.append(node('title',{},spec.title+': '+shown.map(s => s.title).join(', ')));
+      svg.append(node('title',{},spec.title+' · '+unitLabel+' · '+shown.map(s => s.title).join(', ')));
+      svg.append(node('text',{x:left,y:top-8,'font-size':11,fill:'#61716b'},unitLabel));
       for (let i=0;i<=4;i++) {
         const value=max*i/4;
         svg.append(node('line',{x1:left,x2:right,y1:y(value),y2:y(value),stroke:'#dce2d8'}));
-        svg.append(node('text',{x:left-7,y:y(value)+4,'text-anchor':'end','font-size':11,fill:'#61716b'},number(value)+(scale.value==='percent'?'%':'')));
+        svg.append(node('text',{x:left-7,y:y(value)+4,'text-anchor':'end','font-size':11,fill:'#61716b'},axisValue(value)));
         const valueX=edges[0]+(edges[edges.length-1]-edges[0])*i/4;
         svg.append(node('text',{x:x(valueX),y:bottom+22,'text-anchor':'middle','font-size':11,fill:'#61716b'},number(valueX)));
       }
@@ -214,7 +219,19 @@ if (populationData) {
         const value=edges[0]+(point.x-left)/(right-left)*(edges[edges.length-1]-edges[0]);
         return point.x===right?edges.length-2:edges.findIndex((lo,i)=>i<edges.length-1&&value>=lo&&value<edges[i+1]);
       }
-      svg.onmousemove=event=>{const bucket=binAt(position(event));if (bucket>=0) describeBin(feature,bucket);};
+      function describeBin(bucket) {
+        lastInterval = {feature, bucket};
+        const readings = shown.map((s,index) => {
+          const value = values[index][bucket];
+          return s.title+' '+(value === null ? 'unavailable' : axisValue(value));
+        });
+        const evidence = report.measurement_evidence ? 'recorded image-derived features; intended output membership' :
+          (report.combination || report.single_population) ? 'retained composition estimate' :
+          basis.value === 'expected' ? 'expected outputs' : 'synthetic destination outcomes';
+        tooltip.textContent = `${spec.title} [${number(edges[bucket])}, ${number(edges[bucket+1])}) ${spec.unit} · ${unitLabel}: ${readings.join(' · ')} (${evidence}).`;
+      }
+      if (lastInterval?.feature === feature) describeBin(lastInterval.bucket);
+      svg.onmousemove=event=>{const bucket=binAt(position(event));if (bucket>=0 && shown.length) describeBin(bucket);};
       svg.onclick=event=>{
         const point=position(event), bucket=binAt(point);if (bucket<0||!shown.length) return;
         const preferred=explorer.dataset.defaultPopulation;
@@ -226,7 +243,7 @@ if (populationData) {
         let bucket=keyboardBins.get(feature)??0;
         if (event.key==='ArrowLeft'||event.key==='ArrowRight') {
           event.preventDefault();bucket=Math.max(0,Math.min(edges.length-2,bucket+(event.key==='ArrowRight'?1:-1)));
-          keyboardBins.set(feature,bucket);describeBin(feature,bucket);
+          keyboardBins.set(feature,bucket);if (shown.length) describeBin(bucket);
         } else if ((event.key==='Enter'||event.key===' ')&&shown.length) {
           event.preventDefault();inspect(feature,bucket,shown.find(s=>s.key===explorer.dataset.defaultPopulation)?.key||shown[0].key);
         } else if (event.key==='Escape') closeInspector();
@@ -264,6 +281,7 @@ if (populationData) {
   }
   const initialFeature=focusFeature||view.get('view_feature'),bucket=Number(view.get('view_bucket'));
   if(view.has('view_bucket')&&report.definitions[initialFeature]&&Number.isInteger(bucket)&&bucket>=0&&bucket<report.definitions[initialFeature].edges.length-1&&visible().length){
+    lastInterval = {feature:initialFeature,bucket};
     selection={feature:initialFeature,bucket,population:visible().find(s=>s.key===view.get('view_population'))?.key||visible()[0].key};
     keyboardBins.set(initialFeature,bucket);
     const page=Number(view.get('view_page'));loadInspection(Number.isInteger(page)&&page>0?page:1);

@@ -359,7 +359,7 @@ class BeanDetector:
 class RawGreenDetector:
     """Bean segmentation on the compact green plane of an RGGB RAW frame."""
 
-    def __init__(self, settings: DetectorSettings | None = None) -> None:
+    def __init__(self, settings: DetectorSettings | None = None, *, retain_component_geometry: bool = False) -> None:
         self.settings = settings or DetectorSettings()
         self.settings.validate()
         self._background_source: np.ndarray | None = None
@@ -368,6 +368,8 @@ class RawGreenDetector:
         self._last_labels: np.ndarray | None = None
         self._last_detection_labels: dict[int, int] = {}
         self._last_native_size: tuple[int, int] | None = None
+        self._retain_component_geometry = retain_component_geometry
+        self.component_geometry: tuple[np.ndarray, np.ndarray] | None = None
 
     def detect(
         self,
@@ -446,6 +448,8 @@ class RawGreenDetector:
             foreground, connectivity=8
         )
         self._last_labels = labels
+        if self._retain_component_geometry:
+            self.component_geometry = stats, centroids
         self._last_detection_labels = {}
         self._last_native_size = (native_width, native_height)
         scale_x = processing_size[0] / native_width
@@ -510,6 +514,11 @@ class RawGreenDetector:
             self._last_detection_labels[id(detection)] = label
         detections.sort(key=lambda value: (value.centroid_px[1], value.centroid_px[0]))
         return DetectionResult(tuple(detections), ())
+
+    @property
+    def component_labels(self):
+        """Current segmentation labels for read-only profiling within the same frame."""
+        return self._last_labels
 
     def component_crop_mask(
         self,

@@ -30,7 +30,7 @@ def test_opening_controls_does_not_acquire_or_change_outputs(system):
     assert 'physical machine' in client.get('/sorter-controls').text
     panel = client.get('/sorter-controls/panel')
     assert panel.status_code == 200 and 'no-store' in panel.headers['cache-control']
-    assert 'Test valve channels' in panel.text and 'Load Candidate 3' in panel.text
+    assert 'Test valve channels' in panel.text and 'Load Candidate 6' in panel.text
     assert machine.calls == []
     state = client.get('/sorter-controls/api/state', headers=headers)
     assert state.status_code == 200 and not state.json()['lease']['active']

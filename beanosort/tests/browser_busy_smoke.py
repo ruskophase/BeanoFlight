@@ -33,7 +33,9 @@ async def exercise(url, state, artifacts):
         for (const kind of ['click','submit']) window.addEventListener(kind,event=>{
           const modal=document.querySelector('[data-workflow-busy]');
           if (!modal?.open) return;
+          const cancel=modal.querySelector('[data-cancel-pending] button').getBoundingClientRect();
           console.debug('BUSY_TEST:'+JSON.stringify({kind,open:modal.open,
+            cancel:[cancel.x+cancel.width/2,cancel.y+cancel.height/2],cancelVisible:cancel.width>0,
             prevented:event.defaultPrevented,title:modal.querySelector('[data-busy-title]').textContent,
             animation:getComputedStyle(modal.querySelector('.request-spinner')).animationName,
             busy:document.querySelector('main').getAttribute('aria-busy')}));
@@ -87,10 +89,49 @@ async def exercise(url, state, artifacts):
         await page.goto(url+'/login')
         await page.locator('[name=username]').fill('admin');await page.locator('[name=password]').fill('browser-password-123')
         await page.get_by_role('button',name='Sign in',exact=True).click()
-        await page.goto(url+'/jobs/new?recipe_id='+state['hopper'])
-        await page.locator('[name=portion_id]').select_option(state['source'])
-        await page.locator('[name=pass_through_id]').select_option(state['container'])
-        await page.locator('[name=planned_mass]').fill('2');await page.locator('[name=ready]').check()
+        async def fill_preparation():
+            await page.goto(url+'/jobs/new?recipe_id='+state['hopper'])
+            await page.locator('[name=portion_id]').select_option(state['source'])
+            await page.locator('[name=pass_through_id]').select_option(state['container'])
+            await page.locator('[name=planned_mass]').fill('2');await page.locator('[name=ready]').check()
+
+        await fill_preparation()
+        await page.get_by_role('link',name='Cancel preparation',exact=True).click()
+        await expect(page.get_by_role('heading',name='Stock & sorting jobs')).to_be_visible()
+        await fill_preparation()
+        # Stock is reserved, but the operator's browser is still waiting for the response.
+        saved=asyncio.Event()
+        release_response=asyncio.Event()
+        finished_route=asyncio.Event()
+        async def hold_save_response(route):
+            response=await route.fetch(max_redirects=0)
+            assert response.status==303
+            saved.set()
+            await release_response.wait()
+            try:
+                await route.abort('aborted')
+            finally:
+                finished_route.set()
+        await page.route(url+'/jobs',hold_save_response)
+        try:
+            await page.get_by_role('button',name='Validate & reserve',exact=True).click(no_wait_after=True)
+            await asyncio.wait_for(saved.wait(),10)
+            # Locator actions wait for pending native navigation. Click the actual
+            # rendered button coordinates, as a user would while it is pending.
+            assert probes[-1]['cancelVisible']
+            await page.mouse.click(*probes[-1]['cancel'])
+            await expect(page.get_by_role('status').filter(has_text='All reservations for this job have been released')).to_be_visible()
+        finally:
+            release_response.set()
+            await asyncio.wait_for(finished_route.wait(),10)
+            await page.unroute(url+'/jobs',hold_save_response)
+        await fill_preparation()
+        await page.get_by_role('button',name='Validate & reserve',exact=True).click()
+        await page.get_by_role('link',name='Edit prepared job',exact=True).click()
+        await page.locator('[name=planned_mass]').fill('')
+        await page.get_by_role('button',name='Cancel job & release reservations',exact=True).click()
+        await expect(page.get_by_role('heading',name='Stock & sorting jobs')).to_be_visible()
+        await fill_preparation()
         await page.get_by_role('button',name='Validate & reserve',exact=True).click()
         job=page.url;path=job.removeprefix(url)
         await page.locator('[name=count]').fill('200')

@@ -1,4 +1,49 @@
-# Phase status — 2026-11-19
+# Phase status — 2026-11-24
+
+## Select Light Outliers
+
+The recipe catalogue and Prepare page offer a fourth live cutoff recipe. The operator
+enters a lightness cutoff from 0 to 100 L*. A tracked bean qualifies when its
+two-view mean L* exceeds that value. Equality passes through. Missing stereo
+measurements remain unknown. The job pins the entered value and comparison.
+
+The BeanoSort and machine-job regression suites passed 83 focused tests. A
+read-only browser check on the Pi verified the catalogue link, manual decimal entry,
+range validation and Selected destination. Physical sorting was not exercised.
+
+## Three live valve cutoff recipes
+
+Prepare offers Dark outliers, Large area and Small area as live, two-destination jobs.
+All Pass-through remains available separately. Historical previews and simulations
+keep their execution modes. The live runner uses calibrated stereo samples, confirmed
+tracks, the pinned wired nozzle map and the actuator’s existing timing, neighbour
+and deduplication checks. A local worker handles plan admission and the run’s
+guarded valve audit registry. The Pi ingests these journal records asynchronously.
+Output composition is estimated from successful controller-reported cycles and the
+pinned capture assumption. Both output containers and the source are weighed.
+
+Hardware-free checks exercise the three normal preparation and reconciliation paths,
+live runner scheduling with repeated observations, late and neighbouring tracks,
+the actual plan publisher protocol with isolated endpoints, and crash recovery.
+Physical ejection, timing at production feed rates and chute arrival remain unverified.
+
+## Operator-entered sorting cutoffs on the Pi
+
+Dark outliers, Large area and Small area accept strict absolute thresholds during
+job preparation. The Pi shows source-profile distributions, match counts, missing
+values and available example photos. The operation holds its own immutable recipe
+version. Archived-bean simulations apply it to each simulated passage. The live
+machine preview uses the existing All Pass-through job and evaluates its stored
+journal on the Pi. Final aggregate matches, first timely sample matches and their
+overlap are reported separately. Machine commands retain the original manifest.
+
+The existing SQLite application suite passed (356 tests). A final focused run
+passed 34 tests, including 12 cutoff tests. A read-only Chromium check on the
+deployed Pi exercised all six rule/mode choices and histogram selection against
+a portion with 2,369 known feature values and 117 missing. Deployment used a
+verified database backup and an idle-machine check. No database migration, live
+sort or nozzle test was performed. A new valves-off run at normal feed speed is
+needed to measure timely track coverage after the host move.
 
 ## Full-width chart with bean photos underneath — 2026-11-19
 
