@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Feed motor settings · BeanoSort{% endblock %}
+{% block content %}
+<div class="page-head"><div><p class="eyebrow">Live sorting</p><h1>Feed motor settings</h1>
+<p><a href="/jobs/{{ op.id }}">Return to sorting job</a> · <span class="identity">{{ op.id }}</span></p></div></div>
+<section class="card">
+{% set last = result or motors.last_result %}
+{% if last %}<p role="status" class="{{ 'notice' if last.state in ['unconfirmed','interrupted','not_sent'] else '' }}">
+{{ {'acknowledged':'Controller acknowledged the update.', 'unchanged':'Values were unchanged. No motor commands were sent.', 'interrupted':'Update interrupted.', 'unconfirmed':'Update unconfirmed.', 'not_sent':'Update was not sent.'}.get(last.state, last.state) }}
+{{ last.message or '' }}
+{% for k,v in (last.outcomes or {}).items() %}{{ {'speed_sps':'Conveyor', 'duty_percent':'Vibration PWM', 'vibration_enable':'Vibration enable'}[k] }} {{ v|replace('_',' ') }}. {% endfor %}
+</p>{% endif %}
+{% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+{% if not motors.available %}<p>Controls are available while feeding or once a pause has drained. <a href="/jobs/{{ op.id }}/motors">Refresh settings</a></p>{% endif %}
+{% if motors.revision is defined %}
+{% if motors.rms_control %}<p>Tray target <strong>{{ '%.2f'|format(motors.rms_control.target_g) }} g RMS</strong>. {% if motors.latest_rms %}Last window {{ '%.2f'|format(motors.latest_rms.rms_g) }} g at {{ motors.latest_rms.measured_at_duty }}% PWM.{% endif %} Changing the starting duty here switches this job to fixed PWM. Editing only the conveyor keeps feedback active.</p>{% endif %}
+<p>Fields show the last requested setpoints. Changes apply to this job when you click <strong>Update values</strong>.</p>
+<form data-busy-message="Applying motor settings…" method="post" action="/jobs/{{ op.id }}/motors/update">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ newkey() }}"><input type="hidden" name="revision" value="{{ motors.revision }}">
+<fieldset {% if not motors.available %}disabled{% endif %}><legend>Motor setpoints</legend>
+<div class="grid"><label>Vibration motor PWM (%)<input name="duty_percent" type="number" min="0" max="100" step="0.1" required placeholder="Unconfirmed" value="{{ motors.duty_percent if motors.duty_percent is not none else '' }}"></label>
+<label>Conveyor speed (steps/s)<input name="speed_sps" type="number" min="10" max="5000" step="1" required placeholder="Unconfirmed" value="{{ motors.speed_sps if motors.speed_sps is not none else '' }}"></label></div>
+<p>0% turns vibration off. A positive PWM restores vibration while feeding. During a pause, the new values take effect on resume.</p>
+<button type="submit">Update values</button></fieldset></form>
+{% endif %}
+</section>
+{% endblock %}
