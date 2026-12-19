@@ -108,6 +108,8 @@ class Integration:
         selected=next((x for x in catalog['settings'] if x['id']==data.get('machine_settings')),None)
         if not selected:raise DomainError('Choose a current machine settings bundle')
         source=data.get('machine_source','live')
+        if source=='live' and catalog.get('live_feeder')=='speaker-v1' and selected['values'].get('vibration_speaker', {}).get('method') != 'speaker-peak-v2':
+            raise DomainError('Choose the vibration speaker settings bundle for this live sorter.')
         recipe = SELECT_ALL if data.get('select_all') else 'live_cutoff_v1' if data.get('live_cutoff') else 'all_pass_through'
         if recipe in VALVE_RECIPES and (source != 'live' or recipe not in catalog.get('recipes', [])):
             raise DomainError(f'Live valve sorting requires live cameras and a machine service advertising {recipe}')
@@ -126,10 +128,16 @@ class Integration:
         if profile and (profile!='stereo_provisional_v2' or profile not in catalog.get('measurement_profiles',())
                         or recipe in VALVE_RECIPES or fastcam or mode!='none'):
             raise DomainError('Stereo profiling requires supported All Pass-through settings with image saves and FastCamUSB off')
+        speaker = None
+        if source == 'live' and selected['values'].get('vibration_speaker', {}).get('method') == 'speaker-peak-v2':
+            station = self.transport.call(endpoint, '/v1/feeder-status')
+            speaker = station.get('speaker_defaults')
+            if not speaker or speaker.get('method') != 'speaker-peak-v2':
+                raise DomainError('Apply the peak RMS settings in Sorter Controls before preparing this job.')
         return {'endpoint':endpoint,'remote_id':str(uuid.uuid5(uuid.NAMESPACE_URL,'beanosort:'+data['key'])),
             'request':{'machine_id':catalog['machine_id'],'recipe':SELECT_ALL if recipe == SELECT_ALL else 'all_pass_through','source':source,'paced':True,
             'duration_seconds':duration,'image_mode':mode,'settings':selected['values'],'settings_sha256':selected['id'],
-            'configuration':catalog.get('configuration'),**({'fastcam':fastcam} if fastcam else {}),
+            'configuration':catalog.get('configuration'), **({'speaker_settings':speaker} if speaker else {}), **({'fastcam':fastcam} if fastcam else {}),
             **({'measurement_profile':profile} if profile else {})}}
     def enqueue(self,user_id,operation_id,key,action):
         if action not in {'start','pause','resume','end','stop'}:raise DomainError('Unknown machine command')
@@ -139,6 +147,21 @@ class Integration:
                 job=get(s,MachineJob,operation_id)
                 preflight=job.state=='prepared' and job.request.get('recipe') in VALVE_RECIPES
                 endpoint=job.endpoint
+                settings = job.request.get('settings', {}) if job.state=='prepared' and job.request.get('source')=='live' else {}
+            if settings.get('vibration_speaker'):
+                if settings['vibration_speaker'].get('method') != 'speaker-peak-v2':
+                    raise DomainError('Prepare a new job with the fixed-drive peak RMS speaker bundle.')
+                feeder = self.transport.call(endpoint, '/v1/feeder-status')
+                if not feeder.get('connected') or not feeder.get('speaker_sorter') or not feeder.get('speaker_peak') or feeder.get('lease_active'):
+                    raise DomainError('Connect the integrated peak-tracking speaker sorter and release manual control. This job is still prepared.')
+            elif settings.get('vibration_motor') and settings.get('controller_board') == 'esp32-s3-rev-b':
+                # Legacy jobs keep their existing command outbox on a disconnected station.
+                try:
+                    live_feeder = self.transport.call(endpoint, '/v1/catalog').get('live_feeder')
+                except DomainError:
+                    live_feeder = None
+                if live_feeder == 'speaker-v1':
+                    raise DomainError('This prepared job uses the previous vibration motor. Prepare a new job with the speaker bundle.')
             if preflight and not self.transport.call(endpoint,'/v1/valve-status').get('ready'):
                 raise DomainError('Valve board disconnected, unsynchronized or busy. This job is still prepared.')
         with self.db.write() as s:

@@ -1,6 +1,5 @@
 """Authenticated job API, with on-demand saved crops for completed runs."""
 import argparse
-import fcntl
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import hmac
 import json
@@ -10,6 +9,7 @@ import signal
 import threading
 from urllib.parse import urlsplit,parse_qs
 import uuid
+from .camera_access import job_admission, manager_locks
 from .store import Store,encode,fingerprint
 from .runner import Runner
 from .controller import enable_heartbeat_traces
@@ -18,15 +18,14 @@ from .provenance import configuration
 from .crops import read_crop
 from .fastcam import defaults as fastcam_defaults,sorter_bundle_180,validate as validate_fastcam
 from .manual_fastcam import validate_request as validate_manual_fastcam
-from .manual_motors import validate as validate_motor_settings
+from .manual_motors import validate as validate_motor_settings, validate_speaker_profile
 
 
 class Manager:
     def __init__(self,config):
         self.config=config;self.root=Path(config['data_root']);self.root.mkdir(parents=True,exist_ok=True)
         self.motor_updates=threading.Lock()
-        self.lockfile=(self.root/'service.lock').open('a')
-        fcntl.flock(self.lockfile,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        self.lockfile=manager_locks(self.root)
         self.store=Store(self.root/'journal.sqlite');self.store.recover();self.lock=threading.Lock();self.runners={}
     def catalog(self):
         from .shadow import PROFILE, PROVISIONAL_PROFILE
@@ -41,6 +40,7 @@ class Manager:
                 choice=bundles.setdefault(key,{'id':key,'name':variant['name'],'values':variant})
                 entry['fastcam_180_settings_id']=choice['fastcam_180_settings_id']=key
         return {'schema':'beano-machine-api/v1','machine_id':self.config['machine_id'],
+            'live_feeder':self.config.get('live_feeder'),
             'recipes':['all_pass_through',LIVE_CUTOFF,SELECT_ALL],'image_modes':['raw','stereo','none'],
             'settings':list(bundles.values()),
             'sources':[{'id':'live','name':'Live cameras','physical':True}]+[
@@ -76,11 +76,22 @@ class Manager:
             if request.get('configuration')!=catalog['configuration']:raise ValueError('Calibration or nozzle map changed since preparation')
             if request.get('settings_sha256')!=allowed['id'] or fingerprint(request.get('settings'))!=allowed['id']:
                 raise ValueError('Settings changed since preparation; prepare a new job')
+            if request['source'] == 'live' and self.config.get('live_feeder') == 'speaker-v1' and allowed['values'].get('vibration_speaker', {}).get('method') != 'speaker-peak-v2':
+                raise ValueError('The installed feeder requires a speaker settings bundle. Prepare a new job.')
+            if 'speaker_settings' in request:
+                profile = request['speaker_settings']
+                preset = allowed['values'].get('vibration_speaker', {})
+                if (request['source'] != 'live' or preset.get('method') != 'speaker-peak-v2' or
+                        not isinstance(profile, dict) or set(profile) != set(preset) or profile['method'] != preset['method']):
+                    raise ValueError('Incompatible speaker settings for this job')
+                validate_speaker_profile(profile)
             if request['recipe'] in VALVE_RECIPES:
                 from .selection import validate
                 validate(request)
             validate_fastcam(request.get('fastcam'),duration,request['source'],request['settings'].get('cameras'))
-            if self.store.create(key,request):
+            with job_admission(self.root):
+                created=self.store.create(key,request)
+            if created:
                 runner=Runner(self.store,key,request,self.config);self.runners[key]=runner;runner.thread.start()
             return self.store.job(key)
     def command(self,key,command_id,action):
@@ -112,15 +123,28 @@ class Manager:
         command_id=data.get('id')
         if not isinstance(command_id,str) or not 1<=len(command_id)<=160:raise ValueError('Update identity required')
         values={k:v for k,v in data.items() if k!='id'}
-        validate_motor_settings(values)
         # This lock never gates STOP ALL, heartbeat, the reader or normal feed commands.
         if not self.motor_updates.acquire(blocking=False):
             raise ValueError('Another motor update is in progress')
         try:
-            _,motors=self.motor_controls(key)
+            job,motors=self.motor_controls(key)
+            request = job['request']
+            speaker = request.get('speaker_settings') or request.get('settings', {}).get('vibration_speaker', {})
+            speaker_change = 'speaker_settings' in values
+            if speaker_change:
+                if (not speaker or set(values) != {'speaker_settings','operator','run_id','revision'} or
+                        not isinstance(values['operator'],str) or not 1 <= len(values['operator']) <= 160 or
+                        not isinstance(values['run_id'],str) or len(values['run_id']) != 32 or
+                        type(values['revision']) is not int or not 1 <= values['revision'] <= 3600000):
+                    raise ValueError('Invalid live speaker update')
+                validate_speaker_profile(values['speaker_settings'])
+            else:
+                # Each speaker profile permits hundredths of a percent; the
+                # live motor handler separately compares against the current job duty.
+                validate_motor_settings(values, pinned_duty=values.get('duty_percent') if speaker else None)
             def apply():
                 if not motors:return {'state':'not_sent','message':'This job has no active motor controls.'}
-                try:return motors.apply(command_id,values)
+                try:return motors.apply_speaker(command_id,values) if speaker_change else motors.apply(command_id,values)
                 except ValueError as exc:return {'state':'not_sent','message':str(exc)}
             return self.store.command(key,'manual-motors:'+command_id,'manual-motors:'+fingerprint(values),apply,
                 pending_result={'state':'unconfirmed','message':'A previous submission has no recorded result.'})
@@ -167,6 +191,14 @@ def make_handler(manager,token):
                     if not 0<length<=65536:raise ValueError('Invalid request size')
                     data=json.loads(self.rfile.read(length))
                 if parts==['v1','catalog'] and not post:result=manager.catalog()
+                elif parts==['v1','feeder-status'] and not post:
+                    from .controller import Controller
+                    station = Controller(manager.config['controller_url'], 'status').state()
+                    result = {'connected': bool(station['connection']['connected']),
+                              'speaker_defaults': station.get('speaker_defaults'),
+                              'speaker_peak': bool(station['device'].get('speaker_peak')),
+                              'speaker_sorter': bool(station['device'].get('speaker_sorter')),
+                              'lease_active': bool(station['lease']['active'])}
                 elif parts==['v1','valve-status'] and not post:
                     from .controller import Controller,valve_status
                     result=valve_status(Controller(manager.config['controller_url'],'status'))

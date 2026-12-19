@@ -26,6 +26,8 @@ POST_ACTIONS = frozenset({
     'high-speed/config', 'high-speed/enabled',
     'vibration/config', 'vibration/enabled', 'conveyor/config', 'conveyor/enabled',
     'valves/test', 'valves/stop',
+    'speaker/acquire', 'speaker/heartbeat', 'speaker/release', 'speaker/apply',
+    'speaker/start', 'speaker/stop', 'speaker/note',
 })
 
 
@@ -138,6 +140,33 @@ def register_routes(app, db, settings, user_for, render, form):
             connection = connection_for(session, settings)
         return render(request, 'sorter_controls.html', user=user, connection=connection)
 
+    @app.get('/sorter-controls/speaker')
+    def speaker_page(request: Request):
+        user = user_for(request)
+        with db.read() as session:
+            connection = connection_for(session, settings)
+        response = render(request, 'speaker.html', user=user, connection=connection)
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    def speaker_query(request, action):
+        user = user_for(request)
+        connection = pinned(request)
+        browser_id, machine_id = client_ids(request, user, connection)
+        status, payload = forward(connection, action)
+        return JSONResponse(mapped(payload, browser_id, machine_id), status_code=status,
+                            headers={'Cache-Control': 'no-store'})
+
+    @app.get('/sorter-controls/api/speaker/state')
+    def speaker_state(request: Request):
+        return speaker_query(request, 'speaker/state')
+
+    @app.get('/sorter-controls/api/speaker/trials/{run_id}')
+    def speaker_history(request: Request, run_id: str):
+        if not re.fullmatch(r'[a-f0-9]{32}', run_id):
+            raise HTTPException(422, 'Invalid trial identifier')
+        return speaker_query(request, 'speaker/trials/' + run_id)
+
     @app.post('/sorter-controls/connection')
     async def save_connection(request: Request):
         user = user_for(request)
@@ -200,13 +229,13 @@ def register_routes(app, db, settings, user_for, render, form):
         except (ValueError, TypeError):
             raise HTTPException(422, 'Enter valid control settings') from None
         body['client_id'] = machine_id
-        if action == 'control/acquire':
+        if action in {'control/acquire', 'speaker/acquire'}:
             body['operator_name'] = user.username[:64]
 
         def perform():
             status, payload = forward(connection, action, body)
             # Heartbeats must not compete with inventory transactions or inflate the audit log.
-            if action != 'control/heartbeat':
+            if action not in {'control/heartbeat', 'speaker/heartbeat'}:
                 with db.write() as session:
                     session.add(Audit(id=identity('audit'), operator_id=user.id, action='sorter_control_command',
                         data={'connection_id': connection.id, 'host': connection.host, 'port': connection.port,

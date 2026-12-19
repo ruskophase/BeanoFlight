@@ -188,3 +188,32 @@ def test_speed_display_and_duty_edit_after_a_physical_knob_click(machine):
         x.motors.apply('old',dict(revision=0))
     assert x.submit('duty-only',revision=1,speed=92,duty=29)['state'] == 'acknowledged'
     assert all(path != 'conveyor/config' for path, _ in x.calls)
+
+
+def test_speaker_apply_uses_running_segment_and_keeps_new_job_settings_on_resume(machine):
+    x=machine
+    preset=dict(method="speaker-peak-v2",frequency_hz=37,duty_percent=8,interval_s=5)
+    settings=dict(x.settings,vibration_speaker=preset)
+    del settings["vibration_motor"]
+    x.manager.store.status("job",dict(state="completed"))
+    x.manager.store.create("speaker-job",{"source":"live","settings":settings})
+    x.device.speaker_settings=preset
+    x.device.speaker_run="ac"*16
+    motors=ManualMotors(x.feed,settings,lambda:tuple(x.mode),lambda kind,data:x.events.append((kind,data)))
+    x.manager.runners["speaker-job"]=SimpleNamespace(manual_motors=motors)
+    update=dict(id="apply-1",run_id=x.device.speaker_run,revision=1,operator="operator-1",
+                speaker_settings=dict(preset,duty_percent=6.75,frequency_hz=38.1))
+    reply=x.manager.update_motors("speaker-job",update)
+    assert reply["state"]=="acknowledged" and x.manager.update_motors("speaker-job",update)==reply
+    assert [name for name,_ in x.calls]==["job-speaker/apply"]
+    assert motors.snapshot()["speaker"]==x.device.speaker_settings==update["speaker_settings"]
+    assert x.manager.store.job("speaker-job")["request"]["settings"]["vibration_speaker"]==preset
+    assert [kind for kind,_ in x.events]==["speaker_settings_requested","speaker_settings_result"]
+    x.mode[0]="paused"
+    assert x.manager.update_motors("speaker-job",dict(update,id="late"))["state"]=="not_sent"
+    def acknowledge(endpoint, **values):
+        x.calls.append((endpoint,values))
+        return values
+    x.device.api=acknowledge
+    assert x.device.feed(False) and x.device.feed(True)
+    assert x.calls[-1][0]=="job-speaker/start" and x.calls[-1][1]["settings"]==update["speaker_settings"]

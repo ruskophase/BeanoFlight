@@ -3,18 +3,29 @@ import threading
 import time
 
 
-def validate(data):
+def validate(data, *, pinned_duty=None):
     if not isinstance(data, dict) or set(data) != {'speed_sps', 'duty_percent', 'revision', 'operator'}:
         raise ValueError('Supply conveyor speed, vibration duty and the displayed revision')
     speed, duty = data['speed_sps'], data['duty_percent']
     if type(speed) is not int or not 10 <= speed <= 5000:
         raise ValueError('Conveyor speed must be a whole number from 10 to 5000 steps/s')
-    if type(duty) not in (int, float) or not 0 <= duty <= 100 or duty * 10 != round(duty * 10):
+    if type(duty) not in (int, float) or not 0 <= duty <= 100 or (duty != pinned_duty and duty * 10 != round(duty * 10)):
         raise ValueError('Vibration PWM must be 0 to 100% in steps of 0.1%')
     if type(data['revision']) is not int or data['revision'] < 0:
         raise ValueError('Invalid motor settings revision')
     if not isinstance(data['operator'], str) or not 1 <= len(data['operator']) <= 160:
         raise ValueError('Operator identity required')
+
+
+def validate_speaker_profile(profile):
+    fields = (('frequency_hz',30,50,1), ('duty_percent',4,10,2), ('interval_s',1,10,1))
+    if (not isinstance(profile, dict) or set(profile) != {'method', *(f for f, *_ in fields)}
+            or profile['method'] != 'speaker-peak-v2'):
+        raise ValueError('Incompatible speaker settings for this job')
+    for field, low, high, places in fields:
+        value = profile[field]
+        if type(value) not in (int,float) or not low <= value <= high or round(value, places) != value:
+            raise ValueError(f'Invalid speaker setting: {field}')
 
 
 class ManualMotors:
@@ -24,10 +35,12 @@ class ManualMotors:
         self.window = window
         self.emit = emit
         self.lock = threading.Lock()
+        self.speaker = settings.get('vibration_speaker')
+        vibration = self.speaker or settings['vibration_motor']
         self.values = {'speed_sps': settings['conveyor']['speed_steps_per_second'],
-                       'duty_percent': settings['vibration_motor']['duty_percent']}
+                       'duty_percent': vibration['duty_percent']}
         self.feed.vibrate = self.values['duty_percent'] > 0
-        self.rms_control = settings['vibration_motor'].get('rms_control')
+        self.rms_control = vibration.get('rms_control')
         self.retry_vibration = False
         self.knob_revision = 0
         self.revision = 0
@@ -47,10 +60,55 @@ class ManualMotors:
         with self.lock:
             self._read_knob()
             feedback = getattr(self.feed.controller, 'tray_feedback', None) or {}
-            return dict(self.values, rms_control=self.rms_control, latest_rms=feedback.get('latest'), revision=self.revision, last_result=self.last_result,
-                        available=self.window() is not None)
+            window = self.window()
+            report = getattr(self.feed.controller, 'speaker_report', None) or {}
+            adjustable = bool(window and window[0]=='running' and report.get('enabled') and
+                              report.get('run_id')==self.feed.controller.speaker_run and 'settings_revision' in report)
+            return dict(self.values, speaker=self.speaker, speaker_adjustable=adjustable,
+                        speaker_report=getattr(self.feed.controller, 'speaker_report', None), rms_control=self.rms_control, latest_rms=feedback.get('latest'), revision=self.revision, last_result=self.last_result,
+                        available=window is not None)
+
+    def apply_speaker(self, command_id, data):
+        window = self.window()
+        if not self.speaker or not window or window[0] != 'running':
+            raise ValueError('Speaker changes require a running feed segment')
+        def update():
+            ctl = self.feed.controller
+            if self.window() != window or ctl.speaker_run != data['run_id']:
+                raise ValueError('The feed segment changed. Refresh before applying.')
+            settings = data['speaker_settings']
+            self.emit('speaker_settings_requested', dict(data, id=command_id))
+            try:
+                ctl.api('job-speaker/apply', run_id=data['run_id'], revision=data['revision'], settings=settings)
+            except Exception as exc:
+                # A lost HTTP response can follow a device-confirmed change.
+                try:
+                    state = ctl.state()
+                except Exception:
+                    state = {}
+                live = state.get('speaker') or {}
+                lease = state.get('lease') or {}
+                confirmed = (lease.get('client_id')==ctl.client_id and lease.get('job_speaker')==settings and
+                             live.get('enabled') and live.get('run_id')==data['run_id'] and
+                             live.get('settings_revision')==data['revision'] and
+                             live.get('start_frequency_hz')==settings['frequency_hz'] and
+                             live.get('duty_percent')==settings['duty_percent'] and live.get('interval_s')==settings['interval_s'])
+                if not confirmed:
+                    result = dict(state='unconfirmed', message=str(exc))
+                    self.emit('speaker_settings_result', dict(data, id=command_id, **result))
+                    return result
+            with self.lock:
+                ctl.speaker_settings = self.speaker = settings
+                self.values['duty_percent'] = settings['duty_percent']
+                self.revision += 1
+            result = dict(state='acknowledged', message='Speaker settings applied to this job.')
+            self.emit('speaker_settings_result', dict(data, id=command_id, **result))
+            return result
+        return self.feed.worker.submit(update).result()
 
     def apply(self, command_id, data):
+        if self.speaker and data['duty_percent'] != self.speaker['duty_percent']:
+            raise ValueError('Speaker drive is pinned for this job; only the conveyor speed can be changed here.')
         window = self.window()
         if window is None:
             raise ValueError('Motor controls require a running job or a drained pause')

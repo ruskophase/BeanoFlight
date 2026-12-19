@@ -12,10 +12,18 @@
     if (!settings.enabled) line.textContent = "LiDAR conveyor control disabled for this job.";
     else if (settings.kp != null) line.textContent = `LiDAR PI target ${settings.threshold_mm} mm · P ${settings.kp}, I ${settings.ki} · five-reading average, updated every 2 s.`;
     else line.textContent = `LiDAR slowdown enabled below ${settings.threshold_mm} mm (five readings).`;
+    if (lidar.running && lidar.mode === "pi_hold") line.textContent += " Conveyor held at zero command while the tray clears.";
     if (lidar.running) line.textContent += ` Last report: normal ${lidar.normal_sps}, commanded ${lidar.effective_sps} steps/s. ` +
       (lidar.mean_mm == null ? "Awaiting five fresh readings." : `Average ${lidar.mean_mm.toFixed(1)} mm.`);
    }
    const tray = $('[data-tray-feedback]'), motors = s.manual_motors;
+   const speaker = $('[data-speaker-report]');
+   if (speaker) {
+    const report = motors?.speaker_report;
+    speaker.textContent = report?.rms_g != null
+      ? `Last tray reading ${report.rms_g.toFixed(2)} g RMS at ${report.measured_hz} Hz and ${report.measured_duty}% drive (${report.received_utc}).`
+      : "Awaiting a speaker measurement.";
+   }
    if (tray && motors) {
     const sample = motors.latest_rms;
     tray.textContent = !motors.rms_control ? "Manual PWM override." : sample

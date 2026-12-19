@@ -150,6 +150,7 @@ def fake_live_job(tmp_path, monkeypatch, start_paused=False, prime_failure=False
         feed_settings=Controller.feed_settings
         set_conveyor=Controller.set_conveyor
         set_vibration=Controller.set_vibration
+        speaker_fault=None
         stopped_control_fault=Controller.stopped_control_fault
         tray_feedback=None
         lidar_feedback=None
@@ -521,7 +522,8 @@ def test_tray_candidate_pinned_and_verified_before_camera_setup(monkeypatch):
         'beanosort/src/beanosort/static/sorter_candidate_settings.json').read_text())
     rms = candidate['vibration_motor']['rms_control']
     assert (rms['target_g'], candidate['conveyor']['speed_steps_per_second'],
-            candidate['vibration_motor']['duty_percent']) == (2.1, 60, 22.0)
+            candidate['vibration_motor']['duty_percent']) == (2.15, 60, 22.0)
+    assert candidate['conveyor']['lidar_settings'] == dict(enabled=True,threshold_mm=85,kp=5,ki=1)
     controller = Controller('unused','test')
     calls = []
     monkeypatch.setattr(controller,'api',lambda path, **data: calls.append((path,data)))
@@ -561,3 +563,66 @@ def test_live_acquire_journals_applied_lidar_settings_before_enabling_feed(monke
     with pytest.raises(RuntimeError, match='did not snapshot'):
         client.acquire()
     client.close()
+
+
+def test_speaker_job_pause_resume_and_fault(monkeypatch):
+    from beanoflight.machine_jobs.controller import Controller
+    from beanoflight.machine_jobs.store import fingerprint
+    from pathlib import Path
+    import json
+    import pytest
+    static = Path(__file__).resolve().parents[2] / 'ESP_Web_controller/app/static'
+    bundle = json.loads((static / 'candidate-settings-s3-speaker-v9.json').read_text())
+    old = json.loads((static / 'candidate-settings-s3-speaker-v8.json').read_text())
+    assert bundle['derived_from_settings_sha256'] == fingerprint(old)
+    assert bundle['cameras'] == old['cameras'] and bundle['conveyor'] == old['conveyor']
+    assert 'vibration_motor' not in bundle
+    ctl = Controller('fixture', 'test-job')
+    ctl.speaker_settings = bundle['vibration_speaker']
+    calls = []
+    def api(endpoint, **data):
+        calls.append((endpoint, data))
+        return data
+    monkeypatch.setattr(ctl, 'api', api)
+    assert ctl.feed(True)
+    first = ctl.speaker_run
+    ctl.observe_speaker(first, {'run_id': first, 'enabled': True, 'rms_g': 1.81})
+    assert ctl.feed(False) and ctl.speaker_run is None
+    assert ctl.feed(True) and ctl.speaker_run != first
+    assert [path for path, _ in calls] == [
+        'conveyor/enabled', 'job-speaker/start', 'conveyor/enabled', 'job-speaker/stop',
+        'conveyor/enabled', 'job-speaker/start']
+    assert calls[1][1]['settings'] == calls[5][1]['settings'] == ctl.speaker_settings
+    with pytest.raises(RuntimeError, match='sensor_fault'):
+        ctl.observe_speaker(ctl.speaker_run, {'run_id': ctl.speaker_run, 'enabled': False, 'reason': 'sensor_fault'})
+    assert ctl.stopped_control_fault()[0] == 'speaker_fault'
+
+
+def test_peak_job_preserves_applied_profile_and_checks_bounds(tmp_path, monkeypatch):
+    cfg = config(tmp_path)
+    cfg['live_feeder'] = 'speaker-v1'
+    path = Path(cfg['settings_file'])
+    base = json.loads(path.read_text())
+    preset = dict(method='speaker-peak-v2', frequency_hz=37, duty_percent=10, interval_s=5)
+    base['vibration_speaker'] = preset
+    path.write_text(json.dumps(base))
+    manager = Manager(cfg)
+    try:
+        catalog = manager.catalog()
+        profile = dict(preset, duty_percent=7.65, interval_s=3)
+        request = dict(machine_id=cfg['machine_id'], source='live', recipe='all_pass_through',
+                       duration_seconds=30, image_mode='none', settings=base, settings_sha256=fingerprint(base),
+                       configuration=catalog['configuration'], speaker_settings=profile)
+        calls = []
+        def runner(store, key, req, cfg):
+            return SimpleNamespace(thread=SimpleNamespace(start=lambda: calls.append(req)))
+        monkeypatch.setattr('beanoflight.machine_jobs.server.Runner', runner)
+        for invalid in (dict(profile, duty_percent=11), dict(profile, frequency_hz=37.12),
+                        dict(profile, target_g=1.8), dict(profile, interval_s=0)):
+            with pytest.raises(ValueError, match='speaker'):
+                manager.start(str(uuid4()), dict(request, speaker_settings=invalid))
+        manager.start(str(uuid4()), request)
+        assert calls == [request] and calls[0]['speaker_settings'] == profile
+        assert calls[0]['settings']['vibration_speaker'] == preset
+    finally:
+        manager.lockfile.close()

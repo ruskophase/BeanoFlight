@@ -151,7 +151,10 @@ class Runner:
         self.root.mkdir(parents=True,exist_ok=True)
         live=self.request['source']=='live';paced=self.request.get('paced',True)
         last_tick=time.monotonic();drain_until=None;last_status=0;last_frame_time=None
-        bundle=self.request['settings']; fps=bundle['cameras']['frame_rate_hz']
+        bundle = self.request['settings']
+        if 'speaker_settings' in self.request:
+            bundle = dict(bundle, vibration_speaker=self.request['speaker_settings'])
+        fps = bundle['cameras']['frame_rate_hz']
         max_wall=self.request['duration_seconds']+self.config.get('maximum_pause_seconds',600)+60
         pack=Path(self.config['calibration_pack'])
         def emit(kind,data):journal.put(kind,data)
@@ -336,6 +339,8 @@ class Runner:
                 if self.selective and not valve_status(self.controller)['ready']:
                     raise RuntimeError('Valve board disconnected, unsynchronized or busy')
                 self.controller.on_tray_sample = lambda sample: emit('tray_rms', sample)
+                self.controller.on_speaker_start = lambda run_id: emit('speaker_start_acknowledged', {'run_id': run_id})
+                self.controller.speaker_settings = bundle.get('vibration_speaker')
                 self.controller.capture_lidar = True
                 self.controller.on_lidar_change = emit
                 self.controller.acquire()

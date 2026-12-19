@@ -63,14 +63,16 @@ def main():
                     page.get_by_role('button', name='Save connection', exact=True).click()
                     expect(page.locator('[name=port]')).to_have_value(str(machine_port))
                     expect(panel.locator('#connection-label')).to_have_text('ESP32-S3 CONNECTED')
-                    panel.get_by_role('button', name='Load Candidate 6', exact=True).click()
+                    panel.get_by_role('button', name='Load Candidate 7', exact=True).click()
                     expect(panel.locator('#vibration-duty')).to_have_value('22')
-                    expect(panel.locator('#tray-target')).to_have_value('2.1')
+                    expect(panel.locator('#tray-target')).to_have_value('2.15')
                     expect(panel.locator('#conveyor-speed')).to_have_value('60')
                     expect(panel.locator('#trigger-frequency')).to_have_value('59.5')
                     expect(panel.locator('#strobe-lead')).to_have_value('200')
                     expect(panel.locator('#strobe-lag')).to_have_value('1')
                     expect(panel.locator('#lidar-enabled')).to_be_checked()
+                    expect(panel.locator('#lidar-distance')).to_have_value('85')
+                    expect(panel.locator('#lidar-kp')).to_have_value('5')
                     panel.locator('#lidar-enabled').uncheck()
                     panel.locator('#lidar-distance').fill('123')
                     panel.get_by_role('button', name='Take control', exact=True).click()
@@ -84,7 +86,7 @@ def main():
                     expect(panel.locator('#vibration-summary')).to_contain_text('18.5–26.2%')
                     expect(panel.locator('#vibration-state')).to_have_text('OFF')
                     assert any(path == 'vibration/config' and body['frequency_hz'] == 1750
-                               and body['rms_control'] == dict(method='j9-vector-rms-v1', target_g=2.1,
+                               and body['rms_control'] == dict(method='j9-vector-rms-v1', target_g=2.15,
                                                                min_duty=18.5, max_duty=26.2)
                                for path, body in machine.calls)
                     panel.locator('#tray-target').fill(''); panel.locator('#vibration-duty').fill('37'); panel.locator('#apply-vibration').focus()
@@ -98,7 +100,7 @@ def main():
                     expect(panel.locator('#vibration-state')).to_have_text('ON')
                     assert machine.state['vibration_motor']['duty_percent'] == 37
                     assert any(body and body.get('save_as_default') and body.get('lidar_settings') ==
-                               {'enabled':False,'threshold_mm':123,'kp':10,'ki':1} for _, body in machine.calls)
+                               {'enabled':False,'threshold_mm':123,'kp':5,'ki':1} for _, body in machine.calls)
                     assert machine.state['conveyor']['enabled'] and machine.state['conveyor']['direction'] == 'forward'
                     assert machine.state['triggers']['enabled'] and machine.state['strobe']['enabled']
                     panel.locator('#test-valves').click()

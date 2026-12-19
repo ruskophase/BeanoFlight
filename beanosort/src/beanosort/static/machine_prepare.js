@@ -15,6 +15,16 @@
       }
       if (usesValves) source.value = 'live';
     }
+    const settings = recipe.form.elements.machine_settings;
+    if (settings?.dataset.liveFeeder === 'speaker-v1') {
+      for (const option of settings.options) {
+        option.hidden = option.disabled = source?.value === 'live' && option.dataset.speaker !== 'yes';
+      }
+      if (settings.selectedOptions[0]?.disabled) {
+        const first = Array.from(settings.options).find(option => !option.disabled);
+        if (first) settings.value = first.value;
+      }
+    }
     const station = recipe.form.elements.station_id;
     const profile = group.querySelector('[name="measurement_profile"]');
     if (profile) {
@@ -31,7 +41,7 @@
   }
   recipe.addEventListener('change', update);
   group.addEventListener('change', event => {
-    if (['image_mode', 'fastcam_enabled'].includes(event.target.name)) update();
+    if (['image_mode', 'fastcam_enabled', 'machine_source'].includes(event.target.name)) update();
   });
   update();
 })();

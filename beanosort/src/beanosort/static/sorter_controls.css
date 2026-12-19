@@ -164,7 +164,7 @@ label { display: block; color: #a9babc; font-size: 11px; }
 
 .timing-panel { grid-column: 1; grid-row: 1; }
 .diagnostics-panel { grid-column: 2; grid-row: 1; }
-.pwm-test-panel { grid-column: 1 / -1; grid-row: 2; }
+.pwm-test-panel, .speaker-panel { grid-column: 1 / -1; grid-row: 2; }
 .conveyor-panel { grid-column: 1 / -1; grid-row: 3; }
 .valve-panel { grid-column: 1 / -1; grid-row: 4; }
 .valve-panel .info-callout { flex-direction: column; }
@@ -232,7 +232,7 @@ details summary { color: #9fb2b4; font-size: 11px; font-weight: 700; cursor: poi
 
 @media (max-width: 1050px) {
   .dashboard-grid { grid-template-columns: 1fr; }
-  .timing-panel, .diagnostics-panel, .pwm-test-panel, .conveyor-panel, .valve-panel { grid-column: 1; grid-row: auto; }
+  .timing-panel, .diagnostics-panel, .pwm-test-panel, .speaker-panel, .conveyor-panel, .valve-panel { grid-column: 1; grid-row: auto; }
   .vibration-controls { grid-template-columns: 1fr 1fr; }
   .vibration-readout { grid-column: 1 / -1; }
   .conveyor-controls { grid-template-columns: 1fr 1fr; }
@@ -272,3 +272,13 @@ details summary { color: #9fb2b4; font-size: 11px; font-weight: 700; cursor: poi
 
 /* The enclosing page sizes this panel to its contents. */
 body { min-height: 0; }
+
+.speaker-commissioning section[aria-label="Candidate settings"],
+.speaker-board .pwm-test-panel { display: none; }
+
+.speaker-panel { scroll-margin-top: 6rem; }
+.speaker-panel fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.speaker-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+.speaker-fields input, #speaker-duration { display: block; width: 100%; margin-top: 5px; }
+#speaker-duration { max-width: 12rem; }
+.speaker-panel a { color: var(--cyan); }

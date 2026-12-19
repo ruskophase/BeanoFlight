@@ -9,11 +9,12 @@ from beanosort.quantities import DomainError
 from test_web import client_for,token
 
 
-def prepared(x, destination=None, *, source='live', image_mode='none'):
+def prepared(x, destination=None, *, source='live', image_mode='none', settings=None):
     recipe=install_recipe(x.db);pid,*_=x.receive('1')
     dest=destination or x.workflow.create_container(x.uid,label='Machine receiver '+uuid4().hex,location='Test',capacity='20',tare_mass='0.5')
     request={'machine_id':'test-machine','source':source,'recipe':'all_pass_through','image_mode':image_mode,'duration_seconds':60,
              'settings':{'name':'Test','conveyor':{'speed_steps_per_second':20},'vibration_motor':{'duty_percent':38},'cameras':{'frame_rate_hz':59.5}},'settings_sha256':'a'*64}
+    if settings is not None:request['settings'] = settings
     op=x.workflow.prepare(x.uid,str(uuid4()),dict(portion_id=pid,planned_mass='1',
         station_id=x.stations['Training sorter' if x.db.environment=='simulation' else 'Manual run record'],selected_id=None,
         pass_through_id=dest,ready=True,recipe_id=recipe,capture_model_id=x.versions['capture_model'],policy_id=x.versions['reconciliation_policy'],
@@ -211,3 +212,33 @@ def test_full_receiver_starts_capture_paused_until_operator_override(system):
     with x.db.read() as s:
         assert s.get(MachineJob,op).state=='running'
         assert s.scalar(select(Audit).filter_by(operation_id=op,action='capacity_override'))
+
+
+def test_speaker_preflight_keeps_job_prepared_until_station_ready(system, monkeypatch):
+    op = prepared(system, settings={'vibration_speaker': {'method': 'speaker-peak-v2'}})
+    i = integration(system)
+    monkeypatch.setattr(i.transport, 'call', lambda *args: {'connected':True, 'speaker_sorter':True, 'speaker_peak':True, 'lease_active':True})
+    with pytest.raises(DomainError, match='still prepared'):
+        i.enqueue(system.uid, op, 's', 'start')
+    with system.db.read() as db:
+        assert db.get(MachineJob, op).state == 'prepared'
+        assert db.get(MachineCommand, 's') is None
+
+
+def test_speaker_manifest_snapshots_applied_settings(system, monkeypatch):
+    i = integration(system)
+    preset = dict(method='speaker-peak-v2', frequency_hz=37, duty_percent=10, interval_s=5)
+    saved = dict(preset, frequency_hz=39.2, duty_percent=7.65, interval_s=3)
+    catalog = dict(machine_id='fixture', live_feeder='speaker-v1', sources=[{'id':'live'}],
+                   settings=[{'id':'candidate','values':{'vibration_speaker':preset}}], maximum_duration_seconds=60)
+    monkeypatch.setattr(i, 'catalog', lambda: catalog)
+    monkeypatch.setattr(i.transport, 'call', lambda _, path: {'speaker_defaults':dict(saved)} if path == '/v1/feeder-status' else {})
+    form = dict(machine_settings='candidate', duration_seconds='30', key='job')
+    request = i.prepare_manifest(form)['request']
+    assert request['speaker_settings'] == saved and request['settings']['vibration_speaker'] == preset
+    saved['duty_percent'] = 9
+    assert request['speaker_settings']['duty_percent'] == 7.65
+    assert i.prepare_manifest(form)['request']['speaker_settings']['duty_percent'] == 9
+    preset['method'] = 'speaker-v1'
+    with pytest.raises(DomainError, match='speaker settings bundle'):
+        i.prepare_manifest(form)

@@ -6,6 +6,7 @@ import signal
 import threading
 import time
 import urllib.request
+import uuid
 from urllib.error import HTTPError
 
 
@@ -25,6 +26,11 @@ class Controller:
         self.owned=False;self.error=None;self.quit=threading.Event();self.thread=None
         self.last_progress=time.monotonic();self.watch_progress=False
         self.tray_feedback=None;self.on_tray_sample=None
+        self.speaker_settings = None
+        self.speaker_run = None
+        self.speaker_report = None
+        self.speaker_fault = None
+        self.on_speaker_start = None
         self.capture_lidar=False
         self.lidar_feedback=None
         self.on_lidar_change=None
@@ -42,7 +48,12 @@ class Controller:
 
     def acquire(self):
         options = {'capture_lidar': True} if self.capture_lidar else {}
+        if self.speaker_settings is not None:
+            options["job_speaker"] = self.speaker_settings
         state=self.api('control/acquire',operator_name='BeanoSort job',**options);self.owned=True
+        if self.speaker_settings is not None:
+            if not state.get("device", {}).get("speaker_sorter") or state["lease"].get("job_speaker") != self.speaker_settings:
+                raise RuntimeError("Station did not acknowledge this job's pinned speaker profile")
         if self.capture_lidar and (state.get('connection',{}).get('firmware') or '').endswith('-s3'):
             pinned = state.get('conveyor_lidar') or {}
             if not pinned.get('job') or not isinstance(pinned.get('settings'),dict):
@@ -59,6 +70,8 @@ class Controller:
 
     def stopped_control_fault(self):
         """Read this job's latched stop reason even if capture exited first."""
+        if self.speaker_fault:
+            return 'speaker_fault', self.speaker_fault
         lidar = self.lidar_feedback or {}
         if lidar.get('fault'):
             return 'conveyor_lidar_fault', lidar
@@ -101,7 +114,10 @@ class Controller:
             signal.setitimer(signal.ITIMER_REAL, self.lease_timeout_s)
         while not self.quit.wait(.75):
             try:
+                expected_run = self.speaker_run
                 heartbeat = self.api('control/heartbeat')
+                if expected_run and expected_run == self.speaker_run:
+                    self.observe_speaker(expected_run, heartbeat.get('speaker'))
                 lidar = heartbeat.get('conveyor_lidar')
                 if lidar and self.capture_lidar:
                     previous_lidar = self.lidar_feedback or {}
@@ -130,6 +146,17 @@ class Controller:
                 except Exception:pass
                 return
 
+    def observe_speaker(self, run_id, report):
+        if not report or report.get("run_id") != run_id or not report.get("enabled"):
+            reason = (report or {}).get("reason", "missing report")
+            message = f"Speaker feed stopped or lost its run identity ({reason})"
+            self.speaker_fault = {"fault": message, "run_id": run_id, "report": report}
+            raise RuntimeError(message)
+        if report != self.speaker_report:
+            self.speaker_report = report
+            if self.on_tray_sample:
+                self.on_tray_sample(report)
+
     def feed_settings(self, bundle):
         """Resolve the job's pinned LiDAR base speed without editing the recipe snapshot."""
         lidar = self.lidar_feedback or {}
@@ -138,9 +165,12 @@ class Controller:
         return {**bundle, 'conveyor': {**bundle['conveyor'], 'speed_steps_per_second': lidar['starting_sps']}}
 
     def configure(self,b,external_trigger=None):
-        c=b['conveyor'];v=b['vibration_motor'];a=b['cameras']
+        c=b['conveyor'];v=b.get('vibration_motor');a=b['cameras']
         self.set_conveyor(c,c['speed_steps_per_second'])
-        if v.get('rms_control'):
+        if self.speaker_settings is not None:
+            if b.get('vibration_speaker') != self.speaker_settings or v is not None:
+                raise ValueError('Invalid feeder identity in the job configuration')
+        elif v.get('rms_control'):
             self.api('vibration/config', frequency_hz=v['frequency_hz'], duty_percent=v['duty_percent'],
                      direction=v['direction'], rms_control=v['rms_control'])
             if self.state().get('tray_feedback', {}).get('settings') != v['rms_control']:
@@ -157,7 +187,7 @@ class Controller:
         deadline=time.monotonic()+8
         while time.monotonic()<deadline:
             if self.error:raise RuntimeError(self.error)
-            s=self.state();c=s.get('conveyor',{});v=s.get('vibration_motor',{});a=b['cameras']
+            s=self.state();c=s.get('conveyor',{});a=b['cameras']
             if (s.get('lease',{}).get('client_id')==self.client_id and s.get('mode')!='FAILSAFE'
                 and s.get('triggers',{}).get('enabled') and s.get('strobe',{}).get('enabled')
                 and abs(s['triggers']['frequency_hz']-a['frame_rate_hz'])<.01
@@ -165,14 +195,22 @@ class Controller:
                 and s['strobe']['lead_us']==a['strobe_lead_us'] and s['strobe']['lag_us']==a['strobe_lag_us']
                 and c.get('speed_sps')==b['conveyor']['speed_steps_per_second']
                 and c.get('direction')==b['conveyor']['direction']
-                and v.get('frequency_hz')==b['vibration_motor']['frequency_hz']
-                and v.get('duty_percent')==b['vibration_motor']['duty_percent']
-                and v.get('direction')==b['vibration_motor']['direction']
-                and s.get('tray_feedback',{}).get('settings')==b['vibration_motor'].get('rms_control')
-                and not c.get('enabled') and not v.get('enabled') and not s.get('high_speed',{}).get('enabled')):
+                and self.feeder_ready(s, b)
+                and not c.get('enabled') and not s.get('high_speed',{}).get('enabled')):
                 return
             time.sleep(.1)
         raise RuntimeError('Controller did not confirm the pinned settings and capture readiness')
+
+    def feeder_ready(self, state, bundle):
+        if self.speaker_settings is not None:
+            return (state.get('device', {}).get('speaker_sorter')
+                    and state.get('lease', {}).get('job_speaker') == self.speaker_settings
+                    and (state.get('speaker') or {}).get('enabled') is False)
+        actual = state.get('vibration_motor', {})
+        pinned = bundle['vibration_motor']
+        return (not actual.get('enabled')
+                and all(actual.get(k) == pinned[k] for k in ('frequency_hz', 'duty_percent', 'direction'))
+                and state.get('tray_feedback', {}).get('settings') == pinned.get('rms_control'))
 
     def set_conveyor(self, settings, speed):
         self.api('conveyor/config', speed_sps=speed, direction=settings['direction'],
@@ -183,12 +221,30 @@ class Controller:
                  direction=settings['direction'])
 
     def feed(self, enabled, *, enable_allowed=None, on_ack=None, vibrate=True):
-        for endpoint in ('conveyor/enabled', 'vibration/enabled'):
+        speaker = self.speaker_settings is not None
+        feeder = 'vibration/enabled'
+        if speaker:
+            feeder = 'job-speaker/start' if enabled else 'job-speaker/stop'
+        for endpoint in ('conveyor/enabled', feeder):
             if enabled and endpoint == 'vibration/enabled' and not vibrate:
                 continue
             if enabled and enable_allowed is not None and not enable_allowed():
                 return False
-            self.api(endpoint, enabled=enabled)
+            if speaker and endpoint == feeder:
+                if enabled:
+                    run_id = uuid.uuid4().hex
+                    ack = self.api(feeder, settings=self.speaker_settings, run_id=run_id, duration_s=0)
+                    if ack.get("run_id") != run_id:
+                        raise RuntimeError("Speaker start was not acknowledged")
+                    self.speaker_report = None
+                    self.speaker_run = run_id
+                    if self.on_speaker_start:
+                        self.on_speaker_start(run_id)
+                else:
+                    self.speaker_run = None
+                    self.api(feeder)
+            else:
+                self.api(endpoint, enabled=enabled)
             if on_ack is not None:
                 on_ack(endpoint)
         return True

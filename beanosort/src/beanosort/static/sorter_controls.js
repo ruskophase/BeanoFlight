@@ -18,6 +18,94 @@ const vibrationFields = ["#vibration-frequency", "#vibration-duty-slider", "#vib
 const conveyorFields = ["#conveyor-speed", "#conveyor-acceleration", "#conveyor-direction", "#lidar-enabled", "#lidar-distance", "#lidar-kp", "#lidar-ki"];
 const pendingMotorDefaults = new Map();
 
+const speakerNumbers = ["frequency_hz", "duty_percent", "interval_s"];
+let speakerDirty = false;
+let draftSpeakerRun = null;
+let speakerBusy = false;
+let appliedSpeaker = null;
+let requestedSpeakerRun = null;
+let lastPanelUpdate = 0;
+
+function fillSpeakerSettings(settings) {
+  const fields = $("#speaker-settings").elements;
+  for (const key of speakerNumbers) fields[key].value = settings[key];
+}
+
+function renderSpeakerPanel() {
+  if ($("#speaker-panel").hidden) return;
+  const saved = state?.speaker_defaults;
+  const live = state?.speaker;
+  const fresh = state?.connection.connected && Date.now() - lastPanelUpdate < 3500;
+  const owner = isOwner() && state.lease.scope === "machine" && !state.lease.job_speaker;
+  if (appliedSpeaker && matchesSettings(saved, appliedSpeaker)) {
+    speakerDirty = false;
+    appliedSpeaker = null;
+  }
+  if (saved && !speakerDirty) fillSpeakerSettings(saved);
+  if (live?.run_id === requestedSpeakerRun || !owner) requestedSpeakerRun = null;
+  const peakReady = state?.device?.speaker_peak && saved?.method === "speaker-peak-v2";
+  const settingsLocked = !peakReady || !fresh || !owner || !saved || !live || speakerBusy || (live.enabled && !state.device.speaker_live_apply);
+  $("#speaker-fields").disabled = settingsLocked;
+  $("#speaker-duration").disabled = settingsLocked || live.enabled;
+  $("#speaker-start").disabled = settingsLocked || live.enabled || speakerDirty;
+  $("#speaker-stop").disabled = !owner || speakerBusy || (!live?.enabled && !requestedSpeakerRun);
+  $("#speaker-draft").textContent = !peakReady ? "Waiting for the peak-tracking controller update." : live?.enabled && !state.device.speaker_live_apply ? "Install the live Apply firmware to edit a running speaker." : speakerDirty ? "Click Apply settings to use these values." : "";
+  const reportAge = Date.now() - Date.parse(live?.received_utc);
+  const interval = state.lease.job_speaker?.interval_s ?? saved?.interval_s ?? 5;
+  const stale = live?.enabled && !(reportAge < (interval + 3) * 1000);
+  const status = $("#speaker-state");
+  status.textContent = !fresh ? "Offline" : !live ? "Awaiting report" : stale ? "Stale report" : live.reason.replaceAll("_", " ");
+  status.classList.toggle("on", Boolean(fresh && !stale && live?.enabled));
+  const reading = [];
+  if (fresh && !stale && live?.enabled) reading.push(`Commanded ${live.frequency_hz} Hz at ${live.duty_percent}% drive`);
+  if (live?.rms_g != null) {
+    const time = new Date(live.received_utc).toLocaleTimeString();
+    reading.push(`Last measured ${live.rms_g.toFixed(3)} g RMS at ${live.measured_hz} Hz and ${live.measured_duty}% drive · report received ${time}`);
+  }
+  $("#speaker-reading").textContent = reading.join(" · ");
+}
+
+async function sendSpeakerCommand(command, body) {
+  speakerBusy = true;
+  renderSpeakerPanel();
+  try {
+    await post("/api/speaker/" + command, withClient(body));
+    if (command === "apply") appliedSpeaker = body.settings;
+    if (command === "stop") requestedSpeakerRun = null;
+  } finally {
+    speakerBusy = false;
+    renderSpeakerPanel();
+  }
+}
+
+function bindSpeakerPanel() {
+  const form = $("#speaker-settings");
+  form.addEventListener("input", () => {
+    appliedSpeaker = null;
+    draftSpeakerRun = state?.speaker?.enabled ? {run_id:state.speaker.run_id, revision:state.speaker.settings_revision + 1} : {};
+    speakerDirty = true;
+    renderSpeakerPanel();
+  });
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const settings = {method:"speaker-peak-v2"};
+    for (const key of speakerNumbers) settings[key] = form.elements[key].valueAsNumber;
+    const run = speakerDirty ? draftSpeakerRun :
+      state.speaker.enabled ? {run_id:state.speaker.run_id, revision:state.speaker.settings_revision + 1} : {};
+    void action(() => sendSpeakerCommand("apply", {settings, ...run}), "Speaker settings applied.");
+  });
+  $("#speaker-start").addEventListener("click", () => {
+    const duration = $("#speaker-duration");
+    if (!duration.reportValidity()) return;
+    requestedSpeakerRun ??= Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2, "0")).join("");
+    void action(() => sendSpeakerCommand("start", {
+      settings:state.speaker_defaults, run_id:requestedSpeakerRun, duration_s:duration.valueAsNumber,
+    }), "Speaker start requested.");
+  });
+  $("#speaker-stop").addEventListener("click", () => action(() => sendSpeakerCommand("stop", {}), "Speaker stop acknowledged."));
+}
+
 function matchesSettings(saved, requested) {
   return saved && Object.entries(requested).every(([key, value]) =>
     value !== null && typeof value === "object" ? matchesSettings(saved[key], value) : saved[key] === value);
@@ -67,25 +155,38 @@ async function loadCandidateSettings() {
   if (!state?.connection?.connected || !/-(s2|s3)$/.test(firmware || "")) {
     throw new Error("Connect the waveform controller to load its conveyor direction.");
   }
-  const preset = await api(firmware.endsWith("-s2") ? "/static/candidate-settings-s2.json" : "/static/candidate-settings.json");
+  let path = "/static/candidate-settings.json";
+  if (firmware.endsWith("-s2")) path = "/static/candidate-settings-s2.json";
+  if (state.device?.speaker_sorter) path = "/static/candidate-settings-s3-speaker-v10.json";
+  const preset = await api(path);
   const values = {
     "#trigger-frequency": preset.cameras.frame_rate_hz,
     "#trigger-low": preset.cameras.trigger_low_us,
     "#strobe-lead": preset.cameras.strobe_lead_us,
     "#strobe-lag": preset.cameras.strobe_lag_us,
-    "#tray-target": preset.vibration_motor.rms_control?.target_g ?? "",
-    "#tray-min-duty": preset.vibration_motor.rms_control?.min_duty ?? $("#tray-min-duty").defaultValue,
-    "#tray-max-duty": preset.vibration_motor.rms_control?.max_duty ?? $("#tray-max-duty").defaultValue,
-    "#vibration-frequency": preset.vibration_motor.frequency_hz,
-    "#vibration-duty": preset.vibration_motor.duty_percent,
-    "#vibration-duty-slider": preset.vibration_motor.duty_percent,
-    "#vibration-direction": preset.vibration_motor.direction,
     "#conveyor-speed": preset.conveyor.speed_steps_per_second,
     "#conveyor-acceleration": preset.conveyor.acceleration_steps_per_second_squared,
     // The saved S2 bundle used the opposite direction name for the same DIR level.
     "#conveyor-direction": firmware.endsWith("-s2")
       ? (preset.conveyor.legacy_s2_direction ?? preset.conveyor.direction) : preset.conveyor.direction,
   };
+  if (preset.vibration_speaker) {
+    appliedSpeaker = null;
+    draftSpeakerRun = state?.speaker?.enabled ? {run_id:state.speaker.run_id, revision:state.speaker.settings_revision + 1} : {};
+    speakerDirty = true;
+    fillSpeakerSettings(preset.vibration_speaker);
+    renderSpeakerPanel();
+  } else {
+    Object.assign(values, {
+      "#tray-target": preset.vibration_motor.rms_control?.target_g ?? "",
+      "#tray-min-duty": preset.vibration_motor.rms_control?.min_duty ?? $("#tray-min-duty").defaultValue,
+      "#tray-max-duty": preset.vibration_motor.rms_control?.max_duty ?? $("#tray-max-duty").defaultValue,
+      "#vibration-frequency": preset.vibration_motor.frequency_hz,
+      "#vibration-duty": preset.vibration_motor.duty_percent,
+      "#vibration-duty-slider": preset.vibration_motor.duty_percent,
+      "#vibration-direction": preset.vibration_motor.direction,
+    });
+  }
   if (preset.conveyor.lidar_settings) {
     editedSettings.add("#lidar-enabled");
     $("#lidar-enabled").checked = preset.conveyor.lidar_settings.enabled;
@@ -141,7 +242,8 @@ function toast(message, kind = "info") {
 }
 
 async function api(path, options = {}, quiet = false) {
-  const url = path === "/static/candidate-settings.json"
+  const url = path === "/static/candidate-settings-s3-speaker-v10.json"
+    ? "/static/sorter_candidate_settings_speaker_v10.json" : path === "/static/candidate-settings.json"
     ? "/static/sorter_candidate_settings.json" : path === "/static/candidate-settings-s2.json"
       ? "/static/sorter_candidate_settings_s2.json" : "/sorter-controls" + path;
   const response = await fetch(url, {
@@ -189,14 +291,20 @@ function formatUptime(milliseconds) {
 
 function updateState(next) {
   state = next;
+  lastPanelUpdate = Date.now();
   const connected = Boolean(state.connection.connected);
   const owner = isOwner();
 
   const s3 = state.connection.firmware?.endsWith("-s3");
   const s2 = connected && state.connection.firmware?.endsWith("-s2");
-  $("#candidate-title").textContent = s2 ? "CANDIDATE 3 — S2 SETTINGS" : "CANDIDATE 6 — TRAY AND CONVEYOR";
-  $("#candidate-feed").textContent = s2 ? "4 kHz · 38% duty · conveyor 20 steps/s reverse" : "Tray 2.10 g RMS · 22% starting duty at 1 kHz · conveyor forward at 60 steps/s · LiDAR 105 mm";
-  $("#load-candidate-settings").textContent = s2 ? "Load Candidate 3" : "Load Candidate 6";
+  $("#candidate-title").textContent = s2 ? "CANDIDATE 3 — S2 SETTINGS" : "CANDIDATE 7 — TRAY AND CONVEYOR";
+  $("#candidate-feed").textContent = s2 ? "4 kHz · 38% duty · conveyor 20 steps/s reverse" : "Tray 2.15 g RMS · 22% at 1,500 Hz (19–27%) · conveyor forward at 60 steps/s · LiDAR 85 mm (P 5, I 1)";
+  $("#load-candidate-settings").textContent = s2 ? "Load Candidate 3" : "Load Candidate 7";
+  if (state.device?.speaker_sorter) {
+    $("#candidate-title").textContent = "Candidate 10 · Vibration speaker";
+    $("#candidate-feed").textContent = "37 Hz · 8% fixed drive · peak RMS search every 5 s · conveyor forward at 60 steps/s";
+    $("#load-candidate-settings").textContent = "Load Candidate 10";
+  }
   const options = $("#vibration-direction").options;
   options[0].textContent = s3 ? "CCW from behind (CH4)" : "Clockwise";
   options[1].textContent = s3 ? "CW from behind (CH3)" : "Anti-clockwise";
@@ -241,9 +349,20 @@ function updateState(next) {
   } else {
     controlText = "Outputs are locked. Take control to operate the machine.";
   }
-  $("#control-message").textContent = controlText;
+  const speaker = Boolean(connected && state.device?.speaker_v1);
+  const speakerOnly = speaker && !state.device.speaker_sorter;
+  if (connected) {
+    document.body.classList.toggle("speaker-commissioning", speakerOnly);
+    document.body.classList.toggle("speaker-board", speaker);
+    $("#speaker-panel").hidden = !state.device?.speaker_sorter;
+    const shortcut = $("#speaker-shortcut");
+    shortcut.href = state.device?.speaker_sorter ? "#speaker-panel" : "/sorter-controls/speaker";
+    shortcut.target = state.device?.speaker_sorter ? "_self" : "_top";
+  }
+  renderSpeakerPanel();
+  $("#control-message").textContent = speakerOnly ? "Speaker commissioning firmware connected. Open Speaker feeder to run the tray." : controlText;
   $("#take-control").classList.toggle("hidden", owner);
-  $("#take-control").disabled = !connected || (state.lease.active && !owner);
+  $("#take-control").disabled = speakerOnly || !connected || (state.lease.active && !owner);
   $("#release-control").classList.toggle("hidden", !owner);
   $$(".requires-control").forEach((element) => { element.disabled = !owner || !connected; });
   updateValveState();
@@ -375,7 +494,10 @@ function updateConveyorState(conveyor) {
   const directionLabel = conveyorDirectionLabel(conveyor.direction);
   let label = "OFF";
   let summary = "Stopped · driver disabled";
-  if (!conveyor.enabled && moving) {
+  if (state.conveyor_lidar?.running && state.conveyor_lidar.mode === "pi_hold") {
+    label = moving ? "STOPPING" : "PI HOLD";
+    summary = moving ? "Slowing to a LiDAR hold" : "Waiting for the tray to clear";
+  } else if (!conveyor.enabled && moving) {
     label = "STOPPING";
     summary = `Decelerating to stop · ${directionLabel}`;
   } else if (conveyor.enabled && conveyor.current_speed_sps < conveyor.speed_sps) {
@@ -392,7 +514,7 @@ function updateConveyorState(conveyor) {
   stateElement.classList.toggle("on", conveyor.enabled || moving);
   $("#conveyor-current-speed").textContent = `${Number(conveyor.current_speed_sps).toLocaleString()} steps/s`;
   $("#conveyor-ramp-summary").textContent = summary;
-  setToggle("#toggle-conveyor", conveyor.enabled, "Stop conveyor", "Start conveyor");
+  setToggle("#toggle-conveyor", conveyor.enabled || state.conveyor_lidar?.running, "Stop conveyor", "Start conveyor");
   validateConveyorForm();
 }
 
@@ -672,6 +794,7 @@ async function pollState() {
 }
 
 function bindActions() {
+  bindSpeakerPanel();
   preserveEditedSettings();
   ["#high-speed-mode", "#high-speed-multiplier", "#high-speed-frequency", "#high-speed-pulse", "#high-speed-delay", "#high-speed-spacing", "#high-speed-illumination", "#trigger-frequency", "#trigger-low", "#strobe-lead", "#strobe-lag"].forEach((id) => {
     $(id).addEventListener("input", updateHighSpeedPreview);
@@ -791,7 +914,7 @@ function bindActions() {
     applyConveyorSettings, "Conveyor settings applied."
   ));
   $("#toggle-conveyor").addEventListener("click", () => action(async () => {
-    const starting = !state.conveyor.enabled;
+    const starting = !(state.conveyor.enabled || state.conveyor_lidar?.running);
     if (starting) await applyConveyorSettings();
     await post("/api/conveyor/enabled", withClient({ enabled: starting, use_lidar_settings: Boolean(state?.conveyor_lidar) }));
   }, state?.conveyor?.enabled ? "Conveyor is decelerating to a stop." : "Conveyor started."));
@@ -799,6 +922,7 @@ function bindActions() {
 }
 
 setInterval(async () => {
+  if (Date.now() - lastPanelUpdate >= 3500) renderSpeakerPanel();
   if (!isOwner() || heartbeatPending || pageClosed) return;
   heartbeatPending = true;
   try { await api("/api/control/heartbeat", { method: "POST", body: JSON.stringify(withClient()) }, true); }

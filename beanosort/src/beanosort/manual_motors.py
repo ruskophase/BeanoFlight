@@ -43,6 +43,27 @@ def register_routes(app, db, machine, user_for, render, form):
             result = request.session.pop('motor_update')['result']
         return page(request, key, user, job, result)
 
+    @app.post('/jobs/{key}/motors/speaker')
+    async def speaker_update(request: Request, key: str):
+        user, job = context(request, key)
+        data = await form(request)
+        try:
+            profile = dict(method='speaker-peak-v2', **{field:float(data[field]) for field in
+                           ('frequency_hz','duty_percent','interval_s')})
+            body = dict(id=data['key'], operator=user.id, revision=int(data['revision']),
+                        run_id=data['run_id'], speaker_settings=profile)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise DomainError('Enter the speaker frequency, drive and interval.') from None
+        return await submit(request, key, job, body)
+
+    async def submit(request, key, job, body):
+        try:
+            result = await run_in_threadpool(machine.transport.call, job.endpoint, f'/v1/jobs/{job.remote_id}/motors', body)
+        except DomainError as exc:
+            result = {'state': 'unconfirmed', 'message': str(exc)}
+        request.session['motor_update'] = {'job': key, 'result': result}
+        return RedirectResponse(f'/jobs/{key}/motors', status_code=303)
+
     @app.post('/jobs/{key}/motors/update')
     async def update(request: Request, key: str):
         user, job = context(request, key)
@@ -55,14 +76,10 @@ def register_routes(app, db, machine, user_for, render, form):
             revision = int(data['revision'])
         except (ValueError, TypeError, OverflowError):
             raise DomainError('Enter a conveyor speed and a vibration PWM percentage.') from None
-        if not 10 <= speed <= 5000 or not 0 <= duty <= 100 or duty * 10 != round(duty * 10):
+        speaker = job.request.get('speaker_settings') or job.request.get('settings', {}).get('vibration_speaker', {})
+        if not 10 <= speed <= 5000 or not 0 <= duty <= 100 or (round(duty, 2 if speaker else 1) != duty):
             raise DomainError('Use 10–5000 whole steps/s and 0–100% PWM in steps of 0.1%.')
         if revision < 0 or not isinstance(data['key'], str) or not 1 <= len(data['key']) <= 160:
             raise DomainError('Invalid feed motor update identity.')
         body = dict(id=data['key'], operator=user.id, revision=revision, speed_sps=speed, duty_percent=duty)
-        try:
-            result = await run_in_threadpool(machine.transport.call, job.endpoint, f'/v1/jobs/{job.remote_id}/motors', body)
-        except DomainError as exc:
-            result = {'state': 'unconfirmed', 'message': str(exc)}
-        request.session['motor_update'] = {'job': key, 'result': result}
-        return RedirectResponse(f'/jobs/{key}/motors', status_code=303)
+        return await submit(request, key, job, body)
