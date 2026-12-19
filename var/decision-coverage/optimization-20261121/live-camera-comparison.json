@@ -1,0 +1,155 @@
+{
+  "machine": "Jetson",
+  "mode": "camera triggers and strobe only",
+  "feed": false,
+  "record_images": false,
+  "settings": "Candidate 3",
+  "rate_hz": 59.5,
+  "warmup": 30,
+  "frames": 1170,
+  "final_idle": true,
+  "source_statistics": {
+    "enabled": true,
+    "localizer": "single-green contour boxes with dual-green fallback",
+    "dual_green_fallbacks": 0,
+    "failure_counts": {},
+    "failure_examples": [],
+    "transport": "FastCap shared-memory latest-frame v1",
+    "background_samples": 15,
+    "sequence_drops": {
+      "CamL": 0,
+      "CamR": 0
+    },
+    "unmatched_frames": {
+      "CamL": 0,
+      "CamR": 0
+    },
+    "pairs_delivered": 1200,
+    "maximum_pair_skew_us": 1.0
+  },
+  "capture_events": {
+    "live_command_start": 1,
+    "warning": 1,
+    "controls_configured": 1,
+    "ready": 1,
+    "clock_sample": 22,
+    "synchronized": 1,
+    "progress": 42,
+    "signal": 1,
+    "error": 1,
+    "live_command_complete": 1
+  },
+  "stages": {
+    "fused": {
+      "pre_green_age_ms": {
+        "min": 20.157043,
+        "p50": 20.503732499999998,
+        "p95": 20.81119705,
+        "p99": 21.004254030000002,
+        "max": 23.887314
+      },
+      "green_ms": {
+        "min": 0.682069,
+        "p50": 0.718998,
+        "p95": 0.7739062,
+        "p99": 0.80729856,
+        "max": 0.833401
+      },
+      "frame_ready_age_ms": {
+        "min": 20.969803,
+        "p50": 21.33289,
+        "p95": 21.6617049,
+        "p99": 21.8614922,
+        "max": 24.783053
+      },
+      "first_successful_snapshot_start_age_ms": {
+        "min": 19.462978,
+        "p50": 19.7572475,
+        "p95": 20.0286881,
+        "p99": 20.091191770000002,
+        "max": 20.208197
+      },
+      "two_snapshot_read_ms": {
+        "min": 0.610226,
+        "p50": 0.677108,
+        "p95": 0.7267212,
+        "p99": 0.75656895,
+        "max": 0.862106
+      }
+    },
+    "opencv_lut": {
+      "pre_green_age_ms": {
+        "min": 20.168413,
+        "p50": 20.5129275,
+        "p95": 20.79017755,
+        "p99": 20.96712582,
+        "max": 21.595191
+      },
+      "green_ms": {
+        "min": 1.193763,
+        "p50": 1.2734455,
+        "p95": 1.4104691999999999,
+        "p99": 1.49114843,
+        "max": 1.61768
+      },
+      "frame_ready_age_ms": {
+        "min": 21.521285,
+        "p50": 21.8949745,
+        "p95": 22.20560665,
+        "p99": 22.42800613,
+        "max": 23.94253
+      },
+      "first_successful_snapshot_start_age_ms": {
+        "min": 19.471817,
+        "p50": 19.754628,
+        "p95": 20.02427415,
+        "p99": 20.052467489999998,
+        "max": 20.096936
+      },
+      "two_snapshot_read_ms": {
+        "min": 0.606162,
+        "p50": 0.672644,
+        "p95": 0.718926,
+        "p99": 0.7503036000000001,
+        "max": 0.81212
+      }
+    },
+    "current": {
+      "pre_green_age_ms": {
+        "min": 20.143383,
+        "p50": 20.5069355,
+        "p95": 20.799539000000003,
+        "p99": 20.88314892,
+        "max": 21.190462
+      },
+      "green_ms": {
+        "min": 2.577708,
+        "p50": 2.663823,
+        "p95": 2.81312515,
+        "p99": 2.9173337200000002,
+        "max": 3.129981
+      },
+      "frame_ready_age_ms": {
+        "min": 22.919756,
+        "p50": 23.2985065,
+        "p95": 23.5949449,
+        "p99": 23.80899378,
+        "max": 23.981808
+      },
+      "first_successful_snapshot_start_age_ms": {
+        "min": 19.464512,
+        "p50": 19.7489895,
+        "p95": 20.031077749999998,
+        "p99": 20.06448479,
+        "max": 20.133806
+      },
+      "two_snapshot_read_ms": {
+        "min": 0.608851,
+        "p50": 0.673188,
+        "p95": 0.7237083999999999,
+        "p99": 0.7502169900000001,
+        "max": 0.991869
+      }
+    }
+  }
+}

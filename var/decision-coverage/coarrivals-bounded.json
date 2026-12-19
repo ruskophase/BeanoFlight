@@ -1,0 +1,200 @@
+{
+  "bean_workers": 2,
+  "defer_full_search": true,
+  "rectangular_entry": false,
+  "parallel_views": true,
+  "cv_threads": 2,
+  "start_frame": 820,
+  "reference_tracks": 244,
+  "reference_tracks_without_confirmed_match": [
+    167,
+    410
+  ],
+  "reference_tracks_split": {},
+  "confirmed_tracks_merged": {},
+  "confirmed_without_reference_track": [],
+  "rejected_detection_observations": {
+    "outside top birth region": 15,
+    "top entry pending (complete bean crop unavailable)": 59,
+    "left birth margin": 8,
+    "continuation of left birth margin": 25
+  },
+  "recording": "20261026T050213.812362Z-beans-90sps-vib28-gain60-3nozzles-test",
+  "kernel": "region",
+  "paced": true,
+  "modeled_clock": false,
+  "audit": false,
+  "confirmed_only": false,
+  "release_ms": 20,
+  "lead_ms": 4,
+  "nozzle_map": "nozzle-map_20261106T122534.718267Z_down-30mm_depth-15mm_wired.json",
+  "nozzle_map_sha256": "7a2e303579700670c0f5a195ffbcb8ea40c188f12573558272235f80c16da391",
+  "homography_sha256": "53ccca33ee0b527a3043909f850b1a9ed9927be6e0f5b91b53a831e70f8044db",
+  "opencv": "5.0.0",
+  "pace_fps_from_recording": 60.0,
+  "frames": 660,
+  "confirmed": 242,
+  "observed_unconfirmed_tracks": 1,
+  "confirmed_with_pair": 242,
+  "confirmed_with_prediction_and_pair": 242,
+  "measured_by_first_decision_deadline": 241,
+  "timely_with_observed_prediction_age_at_most_30ms": 238,
+  "confirmed_with_deadline_before_frame_delivery": 1,
+  "timely_at_transport_ms_same_schedule": {
+    "0": 241,
+    "10": 241,
+    "15": 241,
+    "20": 240,
+    "25": 239,
+    "30": 233
+  },
+  "confirmed_timely": 240,
+  "deadline_slack_ms": {
+    "min": -20.805886,
+    "p50": 21.058647,
+    "p95": 29.151501550000003,
+    "p99": 31.38243051,
+    "max": 118.433146
+  },
+  "reference_compared": 235,
+  "reference_uncompared": 473,
+  "parity_max_L_left_L_right_area": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "parity_max_area_left_right": [
+    0.0,
+    0.0
+  ],
+  "parity_differences": 0,
+  "different_examples": [],
+  "uncompared_examples": [
+    [
+      820,
+      1326.91,
+      1018.656
+    ],
+    [
+      823,
+      147.668,
+      464.062
+    ],
+    [
+      824,
+      149.315,
+      729.628
+    ],
+    [
+      824,
+      933.463,
+      609.189
+    ],
+    [
+      825,
+      939.466,
+      891.932
+    ],
+    [
+      832,
+      699.182,
+      556.307
+    ],
+    [
+      832,
+      1251.421,
+      604.109
+    ],
+    [
+      833,
+      695.761,
+      833.509
+    ],
+    [
+      833,
+      1253.109,
+      895.079
+    ],
+    [
+      836,
+      777.924,
+      440.883
+    ]
+  ],
+  "shared_right_attempts": 1,
+  "attempted_pairs": 253,
+  "valid_pairs": 243,
+  "attempt_failures": {
+    "right_silhouette_incomplete": 6,
+    "right_component_unresolved_in_local_region": 2,
+    "no_stereo_match": 1,
+    "shared_right_component": 1
+  },
+  "frame_work_ms": {
+    "min": 2.176953,
+    "p50": 3.7555385,
+    "p95": 11.158736299999996,
+    "p99": 15.072342289999998,
+    "max": 20.366518
+  },
+  "measurement_ms_excl_localization": {
+    "min": 0.004128,
+    "p50": 3.048496,
+    "p95": 5.57609,
+    "p99": 6.25398753,
+    "max": 6.397704
+  },
+  "backlog_ms": {
+    "min": 0.043711,
+    "p50": 0.06934699999999999,
+    "p95": 0.07690475,
+    "p99": 2.5946548799999944,
+    "max": 12.076347
+  },
+  "frames_backlogged_one_period": 0,
+  "misses": {
+    "24": {
+      "attempts": 3,
+      "evidence_failures": {
+        "right_silhouette_incomplete": 1,
+        "right_component_unresolved_in_local_region": 1
+      },
+      "first_seen": 891,
+      "first_prediction": 892,
+      "first_valid_pair": 893,
+      "numeric_slack_ms": -2.144169,
+      "decision_frame": 893,
+      "deadline_from_decision_frame_ms": 34.243399,
+      "has_pair": true,
+      "deadline_slack_ms": -2.150089
+    },
+    "80": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "first_seen": 1043,
+      "first_prediction": 1046,
+      "first_valid_pair": 1043,
+      "numeric_slack_ms": 22.003525,
+      "decision_frame": 1046,
+      "deadline_from_decision_frame_ms": 3.221538,
+      "has_pair": true,
+      "deadline_slack_ms": -20.805886
+    }
+  },
+  "traced_observations": [],
+  "without_timely_fresh_observation": [
+    24,
+    80,
+    224,
+    234
+  ],
+  "checks": {
+    "nonempty_confirmed_population": true,
+    "expected_confirmed_count": true,
+    "all_reference_identities_preserved": false,
+    "every_confirmed_track_has_both_properties": true,
+    "all_compared_values_match": true,
+    "every_confirmed_decision_on_time": false,
+    "every_confirmed_decision_has_fresh_observation": false
+  }
+}

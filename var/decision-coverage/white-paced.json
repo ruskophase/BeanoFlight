@@ -1,0 +1,304 @@
+{
+  "recording": "20261031T142353.136137Z-white-beans-5min-50sps-reverse-vib28-fps59p5-valves-off",
+  "kernel": "compact",
+  "paced": true,
+  "audit": false,
+  "confirmed_only": false,
+  "release_ms": 20,
+  "lead_ms": 4,
+  "nozzle_map": "nozzle-map_20261106T122534.718267Z_down-30mm_depth-15mm_wired.json",
+  "frames": 17851,
+  "confirmed": 3331,
+  "observed_unconfirmed_tracks": 26,
+  "confirmed_with_pair": 3328,
+  "confirmed_with_prediction_and_pair": 3328,
+  "confirmed_timely": 3303,
+  "deadline_slack_ms": {
+    "min": -20.975113,
+    "p50": 21.323221500000002,
+    "p95": 28.967509249999996,
+    "p99": 30.8856645,
+    "max": 213.070538
+  },
+  "reference_compared": 3231,
+  "reference_uncompared": 6102,
+  "parity_max_L_left_L_right_area": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "parity_differences": 0,
+  "different_examples": [],
+  "uncompared_examples": [
+    [
+      332,
+      568.415,
+      498.797
+    ],
+    [
+      333,
+      575.417,
+      774.411
+    ],
+    [
+      966,
+      1211.002,
+      403.149
+    ],
+    [
+      1041,
+      1290.829,
+      410.59
+    ],
+    [
+      1043,
+      1285.29,
+      974.153
+    ],
+    [
+      1083,
+      1062.555,
+      580.022
+    ],
+    [
+      1084,
+      1061.912,
+      867.154
+    ],
+    [
+      1112,
+      1130.7,
+      460.922
+    ],
+    [
+      1113,
+      1131.954,
+      731.261
+    ],
+    [
+      1123,
+      1304.282,
+      438.868
+    ]
+  ],
+  "shared_right_attempts": 12,
+  "attempted_pairs": 3427,
+  "valid_pairs": 3351,
+  "attempt_failures": {
+    "right_silhouette_incomplete": 56,
+    "shared_right_component": 12,
+    "no_stereo_match": 7,
+    "no_right_measurement_component": 1
+  },
+  "frame_work_ms": {
+    "min": 2.727429,
+    "p50": 3.60553,
+    "p95": 11.399445499999999,
+    "p99": 14.770793999999999,
+    "max": 22.509174
+  },
+  "measurement_ms_excl_localization": {
+    "min": 0.002432,
+    "p50": 5.375934,
+    "p95": 6.5758399,
+    "p99": 7.268278560000002,
+    "max": 14.034115
+  },
+  "backlog_ms": {
+    "min": 0.02507,
+    "p50": 0.072791,
+    "p95": 0.0769075,
+    "p99": 0.576906,
+    "max": 12.91411
+  },
+  "frames_backlogged_one_period": 0,
+  "misses": {
+    "239": {
+      "attempts": 2,
+      "evidence_failures": {
+        "shared_right_component": 1
+      },
+      "has_pair": true,
+      "deadline_slack_ms": -1.035581
+    },
+    "240": {
+      "attempts": 2,
+      "evidence_failures": {
+        "shared_right_component": 1
+      },
+      "has_pair": true,
+      "deadline_slack_ms": -0.868806
+    },
+    "329": {
+      "attempts": 2,
+      "evidence_failures": {
+        "no_stereo_match": 2
+      },
+      "has_pair": false,
+      "deadline_slack_ms": null
+    },
+    "687": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -6.766214
+    },
+    "932": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -7.193283
+    },
+    "1060": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -4.799343
+    },
+    "1125": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -0.687902
+    },
+    "1430": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -3.379784
+    },
+    "1450": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -7.168425
+    },
+    "1483": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -15.555518
+    },
+    "1537": {
+      "attempts": 2,
+      "evidence_failures": {
+        "shared_right_component": 1
+      },
+      "has_pair": true,
+      "deadline_slack_ms": -2.634146
+    },
+    "1910": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -3.565206
+    },
+    "1916": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -16.661396
+    },
+    "1990": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -3.506883
+    },
+    "2143": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -8.50688
+    },
+    "2212": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -3.9291
+    },
+    "2239": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -1.412277
+    },
+    "2394": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -3.225924
+    },
+    "2611": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -5.720205
+    },
+    "2767": {
+      "attempts": 4,
+      "evidence_failures": {
+        "right_silhouette_incomplete": 1,
+        "shared_right_component": 2
+      },
+      "has_pair": true,
+      "deadline_slack_ms": -20.975113
+    },
+    "2769": {
+      "attempts": 2,
+      "evidence_failures": {
+        "shared_right_component": 2
+      },
+      "has_pair": false,
+      "deadline_slack_ms": null
+    },
+    "2808": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -11.529646
+    },
+    "2931": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -11.220622
+    },
+    "3087": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -10.97647
+    },
+    "3184": {
+      "attempts": 1,
+      "evidence_failures": {},
+      "has_pair": true,
+      "deadline_slack_ms": -10.176062
+    },
+    "3242": {
+      "attempts": 3,
+      "evidence_failures": {
+        "shared_right_component": 2
+      },
+      "has_pair": true,
+      "deadline_slack_ms": -13.991997
+    },
+    "3243": {
+      "attempts": 2,
+      "evidence_failures": {
+        "shared_right_component": 2
+      },
+      "has_pair": false,
+      "deadline_slack_ms": null
+    },
+    "3313": {
+      "attempts": 2,
+      "evidence_failures": {
+        "no_right_measurement_component": 1
+      },
+      "has_pair": true,
+      "deadline_slack_ms": -0.324211
+    }
+  }
+}

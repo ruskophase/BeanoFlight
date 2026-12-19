@@ -1,0 +1,20 @@
+[
+  {
+    "frame": 2084,
+    "track": 329,
+    "measured_ratio": 0.0763144339160704,
+    "mask_native_pixels": 300
+  },
+  {
+    "frame": 2085,
+    "track": 329,
+    "measured_ratio": 0.09590129730773454,
+    "mask_native_pixels": 360
+  },
+  {
+    "frame": 2407,
+    "track": 467,
+    "measured_ratio": 0.06717730470864855,
+    "mask_native_pixels": 140
+  }
+]
