@@ -56,10 +56,12 @@ typedef struct {
     uint64_t timestamp_us;
 } gate_event_t;
 
-static const gpio_num_t gate_gpios[GATE_COUNT] = {
-    // Mask bits 0, 1, 2: -V1 (CamL left), V0 (centre), +V1 (CamL right).
-    1, 2, 3,
+// Physical V1–V7 on J2–J8. Only the first three are addressable by a sort.
+static const gpio_num_t gate_gpios[] = {
+    1, 2, 3, 4, 5, 6, 7,
 };
+_Static_assert(sizeof(gate_gpios) / sizeof(gate_gpios[0]) == BOOT_TEST_CHANNELS, "Boot output map");
+_Static_assert(MANUAL_TEST_CHANNELS == GATE_COUNT, "Manual test follows the sorting gate map");
 
 static gate_plan_t plans[MAX_PLANS];
 static uint8_t gate_references[GATE_COUNT];
@@ -154,7 +156,7 @@ static bool IRAM_ATTR timer_alarm(
     portENTER_CRITICAL_ISR(&schedule_mux);
     if (valve_test.active) {
         uint32_t mask = valve_test_mask(&valve_test, now_us);
-        for (int gate = 0; gate < GATE_COUNT; ++gate) {
+        for (int gate = 0; gate < BOOT_TEST_CHANNELS; ++gate) {
             if ((mask ^ active_gate_mask) & (1U << gate)) {
                 set_gate_level_isr(gate, (mask & (1U << gate)) != 0);
             }
@@ -204,7 +206,7 @@ static uint32_t force_all_off(bool *had_work)
     memset(gate_references, 0, sizeof(gate_references));
     active_gate_mask = 0;
     valve_test_cancel(&valve_test);
-    for (int gate = 0; gate < GATE_COUNT; ++gate) {
+    for (int gate = 0; gate < BOOT_TEST_CHANNELS; ++gate) {
         gpio_set_level(gate_gpios[gate], 0);
     }
     portEXIT_CRITICAL(&schedule_mux);
@@ -514,7 +516,7 @@ void app_main(void)
     }
 
     uint64_t output_mask = 1ULL << STATUS_LED_GPIO;
-    for (int gate = 0; gate < GATE_COUNT; ++gate) {
+    for (int gate = 0; gate < BOOT_TEST_CHANNELS; ++gate) {
         output_mask |= 1ULL << gate_gpios[gate];
     }
     gpio_config_t output_config = {

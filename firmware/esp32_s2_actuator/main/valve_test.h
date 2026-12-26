@@ -5,8 +5,8 @@
 
 #define VALVE_TEST_PULSE_US 50000ULL
 #define VALVE_TEST_SPACING_US 500000ULL
-#define VALVE_TEST_CHANNELS 3U
-#define VALVE_TEST_DURATION_US (2 * VALVE_TEST_SPACING_US + VALVE_TEST_PULSE_US)
+#define MANUAL_TEST_CHANNELS 3
+#define BOOT_TEST_CHANNELS 7
 
 typedef struct {
     bool active;
@@ -35,7 +35,8 @@ static inline uint32_t valve_test_mask(valve_test_t *test, uint64_t now_us)
         return 0;
     }
     uint64_t elapsed = now_us - test->start_us;
-    if (elapsed >= VALVE_TEST_DURATION_US) {
+    unsigned channels = test->autonomous ? BOOT_TEST_CHANNELS : MANUAL_TEST_CHANNELS;
+    if (elapsed >= (channels - 1) * VALVE_TEST_SPACING_US + VALVE_TEST_PULSE_US) {
         valve_test_cancel(test);
         return 0;
     }

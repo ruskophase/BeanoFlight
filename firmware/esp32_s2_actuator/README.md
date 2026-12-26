@@ -34,9 +34,9 @@ built-in status LED.
 ## Populated breakout channels
 
 Left and right are defined **as viewed by CamL**. Each populated channel has an
-LED indicator and a FET valve switch. No valves are connected at this stage.
+LED indicator and a FET valve switch. The driver now has seven populated valves.
 Outputs retain active-high switching (HIGH on, LOW off); the breakout's actual
-FET polarity and valve drive requirements must be verified before valve use.
+FETs drive the switched coil returns.
 
 | Valve | CamL position | Logical gate | GPIO | USB mask bit |
 | --- | --- | ---: | ---: | ---: |
@@ -44,23 +44,31 @@ FET polarity and valve drive requirements must be verified before valve use.
 | V0 | Centre | 0 | 2 | 1 |
 | +V1 | Right | +1 | 3 | 2 |
 
-Only GPIO1–3 are configured as channel outputs. GPIO15 remains the status LED.
-All three channels are initialized LOW, then the following sequence runs once
-on **every boot/reset**, even with no USB host connected. It switches both LEDs
-and FETs. Valves are currently disconnected for bench testing.
+Physical valve outputs V1–V7 occupy terminals J2–J8 on GPIO1–7. GPIO15 remains
+the status LED. All seven outputs are initialized LOW, then the following
+sequence runs once on **every boot/reset**, even with no USB host connected.
+Each pulse switches the indicator and the corresponding valve FET.
 
 | Channel | On from sequence start | Off |
 | --- | ---: | ---: |
-| -V1 / GPIO1 | 0 ms | 50 ms |
-| V0 / GPIO2 | 500 ms | 550 ms |
-| +V1 / GPIO3 | 1,000 ms | 1,050 ms |
+| Physical V1 / GPIO1 | 0 ms | 50 ms |
+| Physical V2 / GPIO2 | 500 ms | 550 ms |
+| Physical V3 / GPIO3 | 1,000 ms | 1,050 ms |
+| Physical V4 / GPIO4 | 1,500 ms | 1,550 ms |
+| Physical V5 / GPIO5 | 2,000 ms | 2,050 ms |
+| Physical V6 / GPIO6 | 2,500 ms | 2,550 ms |
+| Physical V7 / GPIO7 | 3,000 ms | 3,050 ms |
 
 Pulse starts are 500 ms apart, leaving 450 ms off between pulses. The existing
 100 us hardware-timer scan controls the edges. All outputs remain LOW after
 completion. `ALL_OFF` cancels the sequence immediately, including its remaining
 pulses; it never resumes without a new test command or board reset.
 
-The CRC-protected `TEST,<request>` command runs exactly the same sequence.
+The Rev B PCB guide (`PCB_ValveDriver_Kicad/docs/BUILD_AND_TEST.md` in
+BeanoPCBs) specifies a 20 ms maximum coil pulse. The inherited 50 ms test
+pulse exceeds that limit. Isolate coil power for resets or tests at this width.
+
+The CRC-protected `TEST,<request>` command pulses the three sorting outputs V1–V3 with the same timing.
 There are no timing arguments. It replies with `ACK` when started or `ERR BUSY`
 if a test or sorting plan already occupies the board. Sorting schedules are
 also rejected during the test. `PING` replies include the current output mask
