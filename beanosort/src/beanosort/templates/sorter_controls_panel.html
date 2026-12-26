@@ -8,8 +8,8 @@
     <title>Manual sorter controls</title>
     <meta name="sorter-csrf" content="{{ csrf }}">
     <meta name="sorter-connection" content="{{ connection.id }}">
-    <link rel="stylesheet" href="/static/sorter_controls.css?v=20261116">
-    <script src="/static/sorter_controls.js?v=20261202.3" defer></script>
+    <link rel="stylesheet" href="/static/sorter_controls.css?v=20261215">
+    <script src="/static/sorter_controls.js?v=20261215.1" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -23,6 +23,7 @@
         </div>
       </div>
       <div class="topbar-status">
+        <a class="secondary-button" target="_top" href="/sorter-controls/speaker">Speaker feeder</a>
         <div class="status-chip" id="connection-chip">
           <span class="status-dot"></span>
           <span id="connection-label">Connecting…</span>
@@ -50,12 +51,12 @@
 
       <section class="control-strip" aria-label="Candidate settings">
         <div>
-          <p class="eyebrow" id="candidate-title">CANDIDATE 6 — TRAY AND CONVEYOR</p>
-          <p class="control-message" id="candidate-feed">Tray 2.10 g RMS · 22% starting duty at 1 kHz · conveyor forward at 60 steps/s · LiDAR 105 mm</p>
+          <p class="eyebrow" id="candidate-title">CANDIDATE 7 — TRAY AND CONVEYOR</p>
+          <p class="control-message" id="candidate-feed">Tray 2.15 g RMS · 22% at 1,500 Hz (19–27%) · conveyor forward at 60 steps/s · LiDAR 85 mm (P 5, I 1)</p>
           <p class="control-message">Sorting trial: 4 ms valve lead / 0 ms lag · 10 minutes</p>
           <p class="control-message" id="candidate-settings-status">Load into the controls, then use Apply settings. Air pressure: 30 PSI, set manually.</p>
         </div>
-        <button class="secondary-button" id="load-candidate-settings" type="button">Load Candidate 6</button>
+        <button class="secondary-button" id="load-candidate-settings" type="button">Load Candidate 7</button>
       </section>
 
       <div class="dashboard-grid">
@@ -242,10 +243,10 @@
           </div>
           <div id="lidar-controls" hidden>
             <label><input id="lidar-enabled" type="checkbox"> Control conveyor speed using LiDAR</label>
-            <label>Target distance (mm) <input id="lidar-distance" type="number" min="40" max="4000" step="1" value="105"></label>
-            <label>Proportional gain P (steps/s per mm)<input id="lidar-kp" type="number" min="0" max="5000" step="any" value="10" required></label>
+            <label>Target distance (mm) <input id="lidar-distance" type="number" min="40" max="4000" step="1" value="85"></label>
+            <label>Proportional gain P (steps/s per mm)<input id="lidar-kp" type="number" min="0" max="5000" step="any" value="5" required></label>
             <label>Integral gain I (steps/s per mm·s)<input id="lidar-ki" type="number" min="0" max="5000" step="any" value="1" required></label>
-            <p class="control-message">Every two seconds the five-reading average adjusts speed around the normal setting. Closer beans slow the belt. Speed is limited to 10 steps/s through twice normal, up to 5,000 steps/s. While waiting for five valid readings, the belt uses half normal speed.</p>
+            <p class="control-message">Every two seconds the five-reading average adjusts speed around the normal setting. Closer beans slow the belt. At zero demand the belt stops while the tray clears. It resumes when five valid readings average at least the target distance. Moving speeds range from 10 steps/s to twice normal, up to 5,000. Missing readings keep a held belt stopped and otherwise select half normal speed.</p>
             <p id="lidar-reading" class="control-message"></p>
           </div>
           <p class="inline-validation" id="conveyor-validation"></p>

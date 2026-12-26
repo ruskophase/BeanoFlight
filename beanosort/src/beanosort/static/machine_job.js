@@ -12,6 +12,7 @@
     if (!settings.enabled) line.textContent = "LiDAR conveyor control disabled for this job.";
     else if (settings.kp != null) line.textContent = `LiDAR PI target ${settings.threshold_mm} mm · P ${settings.kp}, I ${settings.ki} · five-reading average, updated every 2 s.`;
     else line.textContent = `LiDAR slowdown enabled below ${settings.threshold_mm} mm (five readings).`;
+    if (lidar.running && lidar.mode === "pi_hold") line.textContent += " Conveyor held at zero command while the tray clears.";
     if (lidar.running) line.textContent += ` Last report: normal ${lidar.normal_sps}, commanded ${lidar.effective_sps} steps/s. ` +
       (lidar.mean_mm == null ? "Awaiting five fresh readings." : `Average ${lidar.mean_mm.toFixed(1)} mm.`);
    }

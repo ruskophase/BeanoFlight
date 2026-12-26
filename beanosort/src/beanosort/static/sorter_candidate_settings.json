@@ -1,7 +1,7 @@
 {
   "schema": "beano-sorting-settings/v1",
-  "name": "Candidate 6",
-  "saved_date": "2026-11-30",
+  "name": "Candidate 7",
+  "saved_date": "2026-12-03",
   "air_pressure": {
     "value": 30,
     "unit": "PSI",
@@ -15,19 +15,22 @@
     "acceleration_steps_per_second_squared": 10,
     "lidar_settings": {
       "enabled": true,
-      "threshold_mm": 105
-    }
+      "threshold_mm": 85,
+      "kp": 5.0,
+      "ki": 1.0
+    },
+    "lidar_control_policy": "pi-zero-hold-v1"
   },
   "vibration_motor": {
-    "frequency_hz": 1000,
-    "duty_percent": 22.0,
-    "direction": "clockwise",
     "rms_control": {
       "method": "j9-vector-rms-v1",
-      "target_g": 2.1,
+      "target_g": 2.15,
       "min_duty": 19.0,
-      "max_duty": 24.0
-    }
+      "max_duty": 27.0
+    },
+    "frequency_hz": 1500,
+    "duty_percent": 22.0,
+    "direction": "clockwise"
   },
   "cameras": {
     "frame_rate_hz": 59.5,
@@ -82,11 +85,10 @@
     "purity_target": 0.995,
     "purity_verified": false
   },
-  "reference_run": "diagnostics/feeder-throughput/runs/tray-lidar105-target-2p1g-20261130T084749Z",
-  "derived_from": "Candidate 5",
-  "reference_run_note": "Operator-selected 2.1 g tray target and 105 mm five-reading LiDAR threshold from the interrupted 300-second trial.",
-  "status": "Candidate 6 feeder and conveyor settings with Candidate 5 optics and valve timing.",
-  "derived_from_settings_sha256": "959409393779673fd93dedfafb2d54a959f5354590776e8d3aea6d04a7d9a2e1",
+  "derived_from": "Candidate 6",
+  "reference_run_note": "Feeder setpoints taken from the applied WebGUI settings on 2026-12-03.",
+  "status": "Operator-selected feeder settings with LiDAR PI conveyor hold.",
+  "derived_from_settings_sha256": "fd508a044cfb1351293e05b6fb7d734dff8451e746618bf06afb181d97bd46ae",
   "controller_board": "esp32-s3-rev-b",
   "controller_mapping_note": "On this S3, the CLOCKWISE vibration command drives CH4 and turns CCW viewed from behind the motor toward the eccentric. FORWARD conveys toward the tray."
 }

@@ -24,4 +24,4 @@
 {% if machine_job.state == 'failed' and op.status == 'failed' and op.release_status == 'not_reconciled' %}<form method="post" action="/jobs/{{ op.id }}/machine/review-failure">{{ tokens(csrf) }}<label class="check"><input type="checkbox" name="accept_incomplete" required>I have checked that feeding has stopped and understand that this interrupted run may have incomplete measurements.</label><button>Review container weights</button></form>{% endif %}
 {% if machine_job.state == 'failed' and op.status == 'awaiting_reconciliation' and op.release_status == 'not_reconciled' %}<a class="button" href="/jobs/{{ op.id }}/weigh">Continue to container weighing</a>{% endif %}
 <details><summary>Pinned machine configuration</summary><pre>{{ machine_job.request|tojson(indent=2) }}</pre></details>
-</section><script src="/static/machine_job.js?v=20261202" defer></script>
+</section><script src="/static/machine_job.js?v=20261203" defer></script>

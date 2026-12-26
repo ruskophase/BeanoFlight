@@ -194,9 +194,9 @@ function updateState(next) {
 
   const s3 = state.connection.firmware?.endsWith("-s3");
   const s2 = connected && state.connection.firmware?.endsWith("-s2");
-  $("#candidate-title").textContent = s2 ? "CANDIDATE 3 — S2 SETTINGS" : "CANDIDATE 6 — TRAY AND CONVEYOR";
-  $("#candidate-feed").textContent = s2 ? "4 kHz · 38% duty · conveyor 20 steps/s reverse" : "Tray 2.10 g RMS · 22% starting duty at 1 kHz · conveyor forward at 60 steps/s · LiDAR 105 mm";
-  $("#load-candidate-settings").textContent = s2 ? "Load Candidate 3" : "Load Candidate 6";
+  $("#candidate-title").textContent = s2 ? "CANDIDATE 3 — S2 SETTINGS" : "CANDIDATE 7 — TRAY AND CONVEYOR";
+  $("#candidate-feed").textContent = s2 ? "4 kHz · 38% duty · conveyor 20 steps/s reverse" : "Tray 2.15 g RMS · 22% at 1,500 Hz (19–27%) · conveyor forward at 60 steps/s · LiDAR 85 mm (P 5, I 1)";
+  $("#load-candidate-settings").textContent = s2 ? "Load Candidate 3" : "Load Candidate 7";
   const options = $("#vibration-direction").options;
   options[0].textContent = s3 ? "CCW from behind (CH4)" : "Clockwise";
   options[1].textContent = s3 ? "CW from behind (CH3)" : "Anti-clockwise";
@@ -241,9 +241,11 @@ function updateState(next) {
   } else {
     controlText = "Outputs are locked. Take control to operate the machine.";
   }
-  $("#control-message").textContent = controlText;
+  const speakerOnly = Boolean(connected && state.device?.speaker_v1);
+  document.body.classList.toggle("speaker-commissioning", speakerOnly);
+  $("#control-message").textContent = speakerOnly ? "Speaker commissioning firmware connected. Open Speaker feeder to run the tray." : controlText;
   $("#take-control").classList.toggle("hidden", owner);
-  $("#take-control").disabled = !connected || (state.lease.active && !owner);
+  $("#take-control").disabled = speakerOnly || !connected || (state.lease.active && !owner);
   $("#release-control").classList.toggle("hidden", !owner);
   $$(".requires-control").forEach((element) => { element.disabled = !owner || !connected; });
   updateValveState();
@@ -375,7 +377,10 @@ function updateConveyorState(conveyor) {
   const directionLabel = conveyorDirectionLabel(conveyor.direction);
   let label = "OFF";
   let summary = "Stopped · driver disabled";
-  if (!conveyor.enabled && moving) {
+  if (state.conveyor_lidar?.running && state.conveyor_lidar.mode === "pi_hold") {
+    label = moving ? "STOPPING" : "PI HOLD";
+    summary = moving ? "Slowing to a LiDAR hold" : "Waiting for the tray to clear";
+  } else if (!conveyor.enabled && moving) {
     label = "STOPPING";
     summary = `Decelerating to stop · ${directionLabel}`;
   } else if (conveyor.enabled && conveyor.current_speed_sps < conveyor.speed_sps) {
@@ -392,7 +397,7 @@ function updateConveyorState(conveyor) {
   stateElement.classList.toggle("on", conveyor.enabled || moving);
   $("#conveyor-current-speed").textContent = `${Number(conveyor.current_speed_sps).toLocaleString()} steps/s`;
   $("#conveyor-ramp-summary").textContent = summary;
-  setToggle("#toggle-conveyor", conveyor.enabled, "Stop conveyor", "Start conveyor");
+  setToggle("#toggle-conveyor", conveyor.enabled || state.conveyor_lidar?.running, "Stop conveyor", "Start conveyor");
   validateConveyorForm();
 }
 
@@ -791,7 +796,7 @@ function bindActions() {
     applyConveyorSettings, "Conveyor settings applied."
   ));
   $("#toggle-conveyor").addEventListener("click", () => action(async () => {
-    const starting = !state.conveyor.enabled;
+    const starting = !(state.conveyor.enabled || state.conveyor_lidar?.running);
     if (starting) await applyConveyorSettings();
     await post("/api/conveyor/enabled", withClient({ enabled: starting, use_lidar_settings: Boolean(state?.conveyor_lidar) }));
   }, state?.conveyor?.enabled ? "Conveyor is decelerating to a stop." : "Conveyor started."));

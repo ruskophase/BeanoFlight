@@ -1,6 +1,7 @@
 {% extends 'base.html' %}{% from 'macros.html' import tokens %}{% block content %}
 <p class="eyebrow">Machine / Manual operation</p><h1>Sorter Controls</h1>
 <p class="notice">These controls operate the physical machine, including when the inventory is in simulation mode. Take control in the panel below to operate its outputs. Closing this page releases control and stops outputs.</p>
+<p><a class="button" href="/sorter-controls/speaker">Open speaker feeder</a></p>
 <section class="card"><h2>Machine connection</h2>
 {% if user.role in ['admin','supervisor'] %}
 <form action="/sorter-controls/connection" method="post">{{ tokens(csrf) }}<input type="hidden" name="connection_id" value="{{ connection.id }}">

@@ -30,7 +30,7 @@ def test_opening_controls_does_not_acquire_or_change_outputs(system):
     assert 'physical machine' in client.get('/sorter-controls').text
     panel = client.get('/sorter-controls/panel')
     assert panel.status_code == 200 and 'no-store' in panel.headers['cache-control']
-    assert 'Test valve channels' in panel.text and 'Load Candidate 6' in panel.text
+    assert 'Test valve channels' in panel.text and 'Load Candidate 7' in panel.text
     assert machine.calls == []
     state = client.get('/sorter-controls/api/state', headers=headers)
     assert state.status_code == 200 and not state.json()['lease']['active']
@@ -133,3 +133,31 @@ def test_http_transport_against_local_fixture_and_failed_connection(monkeypatch)
         def open(self,*args,**kwargs): raise URLError('offline')
     monkeypatch.setattr('beanosort.sorter_controls.build_opener', lambda *args: Broken())
     with pytest.raises(RemoteUnavailable): MachineHTTP().request(Connection('fixture','127.0.0.1',port),'state')
+
+
+def test_speaker_panel_only_proxies_pinned_feeder_requests(system):
+    client, machine, headers = controls(system)
+    trial_id = 'abcd'*8
+    page = client.get('/sorter-controls/speaker')
+    assert page.status_code == 200 and 'data-api="/sorter-controls/api/speaker"' in page.text
+    assert 'data-connection="default"' in page.text and machine.calls == []
+    calls = []
+    def feeder(connection, action, body=None):
+        assert action.startswith('speaker/')
+        calls.append((action,body))
+        return 200, {'lease': {'client_id': calls[0][1]['client_id']}}
+    client.app.state.sorter_transport.request = feeder
+    assert post(client, {**headers,'X-CSRF-Token':'bad'}, 'speaker/start').status_code == 403
+    assert post(client, {**headers,'X-Sorter-Connection':'stale'}, 'speaker/start').status_code == 409
+    assert post(client, headers, 'speaker/acquire', operator_name='spoofed').status_code == 200
+    assert calls[0][1]['operator_name']=='admin'
+    assert calls[0][1]['client_id']!=headers['X-Sorter-Client']
+    def get(path):return client.get('/sorter-controls/api/speaker/'+path,headers=headers)
+    assert get('state').json()['lease']['client_id']==headers['X-Sorter-Client']
+    assert get('trials/'+trial_id).status_code==200 and get('trials/bad').status_code==422
+    for action in ('apply','start','heartbeat','stop','note','release'):
+        assert post(client, headers, 'speaker/'+action).status_code == 200
+    with system.db.read() as session:
+        assert session.scalar(select(func.count()).select_from(Ledger)) == 0
+        commands = [r.data['command'] for r in session.scalars(select(Audit).where(Audit.action=='sorter_control_command'))]
+    assert 'speaker/heartbeat' not in commands and 'speaker/start' in commands

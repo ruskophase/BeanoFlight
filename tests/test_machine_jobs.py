@@ -521,7 +521,8 @@ def test_tray_candidate_pinned_and_verified_before_camera_setup(monkeypatch):
         'beanosort/src/beanosort/static/sorter_candidate_settings.json').read_text())
     rms = candidate['vibration_motor']['rms_control']
     assert (rms['target_g'], candidate['conveyor']['speed_steps_per_second'],
-            candidate['vibration_motor']['duty_percent']) == (2.1, 60, 22.0)
+            candidate['vibration_motor']['duty_percent']) == (2.15, 60, 22.0)
+    assert candidate['conveyor']['lidar_settings'] == dict(enabled=True,threshold_mm=85,kp=5,ki=1)
     controller = Controller('unused','test')
     calls = []
     monkeypatch.setattr(controller,'api',lambda path, **data: calls.append((path,data)))
