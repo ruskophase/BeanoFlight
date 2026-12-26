@@ -366,7 +366,7 @@ class MeasuredNozzleTests(unittest.TestCase):
                 )
 
     def test_actuator_emits_separate_firmware_commands_and_one_parent_result(self):
-        # Map to the populated -V1/+V1 channels on the three-valve board.
+        # Logical -V1/+V1 now reach physical V5/V3 on the seven-valve board.
         pending, anchor = self.timed_pending(valve_channels=(9, 11))
         plan = _external_actuation_plan(pending)
         service = ESP32ActuatorService()
@@ -384,7 +384,7 @@ class MeasuredNozzleTests(unittest.TestCase):
         with patch("beanoflight.esp32_actuator.time.monotonic_ns", return_value=anchor):
             self.assertTrue(service._accept_plan(plan)[0])
             self.assertEqual(service._send_queued_plans(serial), 2)
-        self.assertEqual([line[3] for line in serial.lines], ["00000001", "00000004"])
+        self.assertEqual([line[3] for line in serial.lines], ["00000010", "00000004"])
         for sequence, p in list(service._pending.items()):
             service._pending[sequence] = replace(p, opened_board_us=p.open_board_us)
             service._complete_plan(sequence, p.close_board_us)

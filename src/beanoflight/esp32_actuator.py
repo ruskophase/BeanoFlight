@@ -28,17 +28,15 @@ from .registry_models import ActuationResult
 from .registry_service import DEFAULT_COMMAND_ENDPOINT
 from .registry_zmq import ZeroMQRegistryClient
 from .runtime_priority import lower_current_thread_priority
+from .valve_channels import (
+    FIRMWARE_PROTOCOL, WIRING_ID, GATE_INDICES, GATE_GPIOS, GATE_GPIO_MAP,
+    GATE_MASK_MAP, GATE_LABELS, TEST_PULSE_MS, TEST_SPACING_MS,
+    channel_mapping, test_sequence,
+)
 
-FIRMWARE_PROTOCOL = "beano-actuator-v3-3valve"
 CONTROL_SCHEMA = "beano-valve-control/v1"
 DEFAULT_CONTROL_ENDPOINT = "tcp://127.0.0.1:5592"
-DEFAULT_ESP32_PORT = "/dev/serial/by-path/platform-3610000.usb-usb-0:2.1:1.0"
-# Left to right as viewed by CamL. Only these channels are populated.
-GATE_INDICES = (-1, 0, 1)
-GATE_GPIOS = (1, 2, 3)
-GATE_GPIO_MAP = dict(zip(GATE_INDICES, GATE_GPIOS))
-GATE_MASK_MAP = {gate: 1 << bit for bit, gate in enumerate(GATE_INDICES)}
-GATE_LABELS = {-1: "-V1", 0: "V0", 1: "+V1"}
+DEFAULT_ESP32_PORT = "/dev/serial/by-id/usb-Espressif_ESP32-S2_84:f7:03:f2:9c:de-if00"
 
 
 class ESP32ProtocolError(RuntimeError):
@@ -171,6 +169,7 @@ class ESP32ActuatorService:
         minimum_board_notice_ms: float = 0.3,
         control_endpoint: str | None = None,
         activity: Callable[[ActuatorActivity], None] | None = None,
+        commissioning: bool = False,
     ) -> None:
         self.registry_endpoint = registry_endpoint
         self.actuation_endpoint = actuation_endpoint
@@ -180,6 +179,8 @@ class ESP32ActuatorService:
         )
         self.minimum_board_notice_ns = round(minimum_board_notice_ms * 1_000_000)
         self.activity = activity
+        self.commissioning = commissioning
+        self.firmware_protocol: str | None = None
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
         self._plans: queue.PriorityQueue[_QueuedHardwarePlan] = queue.PriorityQueue(
@@ -200,6 +201,7 @@ class ESP32ActuatorService:
         self._clock_offset_ns: int | None = None
         self._clock_rtt_ns: int | None = None
         self._gate_mask = 0
+        self._test_observations: deque[dict[str, int]] = deque(maxlen=16)
         self._state_lock = threading.Lock()
         self._next_request = 1
         self._next_plan = 1
@@ -249,14 +251,24 @@ class ESP32ActuatorService:
         return True
 
     def control_status(self) -> dict:
+        with self._state_lock:
+            observations = list(self._test_observations)
         return {
             "connected": self.connected,
             "synchronized": self.synchronized,
             "testing": self._test_active or self._test_reserved,
             "busy": bool(self._pending) or not self._plans.empty() or self._stop_reserved,
             "gate_states": self.gate_states,
-            "pulse_ms": 50,
-            "spacing_ms": 500,
+            "pulse_ms": TEST_PULSE_MS,
+            "spacing_ms": TEST_SPACING_MS,
+            "test_sequence": test_sequence(),
+            "channels": channel_mapping(),
+            "wiring_id": WIRING_ID,
+            "firmware_protocol": self.firmware_protocol,
+            "expected_firmware_protocol": FIRMWARE_PROTOCOL,
+            "serial_port": self.serial_port,
+            "sorting_enabled": not self.commissioning,
+            "test_observations": observations,
         }
 
     def _queue_control(self, command: str, *, deadline_ns: int | None = None) -> _ControlRequest:
@@ -338,6 +350,9 @@ class ESP32ActuatorService:
             if not self.connected or not self.synchronized:
                 self.plans_rejected += 1
                 return False, "ESP32 is not connected and clock-synchronized"
+            if self.commissioning:
+                self.plans_rejected += 1
+                return False, "Valve commissioning mode: automatic sorting is disabled pending nozzle alignment"
             if self._test_reserved or self._test_active or self._stop_reserved:
                 self.plans_rejected += 1
                 return False, "Valve test or stop is in progress"
@@ -393,6 +408,7 @@ class ESP32ActuatorService:
                         poller.register(serial.fd, zmq.POLLIN)
                         self.connected = True
                         self.synchronized = False
+                        self.firmware_protocol = None
                         self._clock_samples.clear()
                         self._emit("connected", detail=self.serial_port)
                     except OSError as exc:
@@ -434,7 +450,9 @@ class ESP32ActuatorService:
                     # putting routine clock traffic immediately ahead of urgent
                     # plans in the CDC receive queue. During sustained plan
                     # traffic, still refresh clock sync at least once per second.
-                    ping_due_ns = 1_000_000_000 if plans_sent else 100_000_000
+                    # During the finite manual chase, sample fast enough to see
+                    # each 50 ms output. Normal sorting keeps its existing rate.
+                    ping_due_ns = 20_000_000 if self._test_active else (1_000_000_000 if plans_sent else 100_000_000)
                     if now_ns - last_ping_ns >= ping_due_ns:
                         request = self._allocate_request()
                         serial.write(
@@ -621,12 +639,22 @@ class ESP32ActuatorService:
             return
         if command == "PONG":
             if len(fields) != 8:
+                self.synchronized = False
+                self._clock_samples.clear()
                 raise ESP32ProtocolError("invalid PONG")
+            self.firmware_protocol = fields[4]
             if fields[4] != FIRMWARE_PROTOCOL:
+                self.synchronized = False
+                self._clock_samples.clear()
+                self._clock_offset_ns = None
                 raise ESP32ProtocolError("unexpected ESP32 firmware identity")
             with self._state_lock:
+                was_testing = self._test_active
                 self._gate_mask = int(fields[6], 16)
                 self._test_active = fields[7] == "1"
+                if was_testing or self._test_active:
+                    if not self._test_observations or self._test_observations[-1]['mask'] != self._gate_mask:
+                        self._test_observations.append({'mask': self._gate_mask, 'board_us': int(fields[3])})
             host_send_ns = int(fields[2]) * 1_000
             board_ns = int(fields[3]) * 1_000
             rtt_ns = max(0, received_ns - host_send_ns)
@@ -648,6 +676,9 @@ class ESP32ActuatorService:
             control = self._control_pending.pop(request, None)
             if control is not None:
                 self._test_active = control.command == "TEST"
+                if control.command == "TEST":
+                    with self._state_lock:
+                        self._test_observations.clear()
                 if control.command == "ALL_OFF":
                     with self._state_lock:
                         self._gate_mask = 0

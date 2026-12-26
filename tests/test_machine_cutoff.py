@@ -16,8 +16,25 @@ from beanoflight.models import BeanRef, Gate, GateProbability, CrossingPredictio
 from beanoflight.registry_models import ActuationResult
 from test_registry import track
 from test_machine_jobs import config
+from beanoflight.valve_channels import validate_wired_layout
 
 VALVES={'lead_ms':4,'lag_ms':0,'nozzle_map_sha256':'a'*64}
+
+
+def test_only_seven_nozzles_in_confirmed_left_to_right_order_are_accepted():
+    def layout(channels):
+        return SimpleNamespace(gates=[SimpleNamespace(valve_channel=c) for c in channels])
+    validate_wired_layout(layout(range(7, 14)))
+    for channels in ((9, 10, 11), tuple(range(13, 6, -1)), (7, 8, 9, 10, 11, 12, None)):
+        with pytest.raises(ValueError, match='seven-nozzle map'):
+            validate_wired_layout(layout(channels))
+
+
+def test_commissioning_bridge_is_not_ready_for_a_sorting_job():
+    from beanoflight.machine_jobs.controller import valve_status
+    controller = SimpleNamespace(state=lambda: {'valves': {
+        'connected': True, 'synchronized': True, 'sorting_enabled': False}})
+    assert not valve_status(controller)['ready']
 
 
 @pytest.mark.parametrize(('rule','feature','relation','unit','expect'),[
@@ -139,8 +156,8 @@ def test_runner_issues_once_for_one_tracked_passage(tmp_path,monkeypatch,rule,fe
     pack=Path(cfg['calibration_pack']);(pack/'geometry').mkdir();(pack/'geometry/homography.json').write_text('{}')
     config_id=configuration(cfg)
     valves=dict(VALVES,nozzle_map_sha256=config_id['nozzle_map_sha256'])
-    class Controller:
-        def __init__(self,*args):self.error=None;self.owned=False;self.client_id='test'
+    class Controller(runner.Controller):
+        def __init__(self,*args):super().__init__(*args);self.client_id='test'
         def acquire(self):self.owned=True
         def state(self):return {'valves':{'connected':True,'synchronized':True}}
         def configure(self,bundle,external_trigger=None):pass
@@ -202,7 +219,7 @@ def test_runner_issues_once_for_one_tracked_passage(tmp_path,monkeypatch,rule,fe
     monkeypatch.setattr(analysis,'AnalysisEngine',Engine);monkeypatch.setattr(measurement,'Measurements',Measurer)
     monkeypatch.setattr(calibration.MetricPlaneCalibration,'from_pinkplane',lambda *a,**kw:object())
     monkeypatch.setattr(nozzle,'resolve_gate_layout',lambda *a:SimpleNamespace(to_dict=lambda:{},
-                        gates=[SimpleNamespace(valve_channel=i) for i in (9,10,11)]))
+                        gates=[SimpleNamespace(valve_channel=i) for i in range(7,14)]))
     bundle={'cameras':{'frame_rate_hz':60},'valves':valves,'conveyor':{'speed_steps_per_second':90},'vibration_motor':{'duty_percent':28}}
     request=dict(source='live',recipe='live_cutoff_v1',cutoff=dict(rule=rule,feature=feature,relation=relation,unit=unit,value=cut),
                  settings=bundle,settings_sha256=fingerprint(bundle),configuration=config_id,duration_seconds=10,image_mode='none')

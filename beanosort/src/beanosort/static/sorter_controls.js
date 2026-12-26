@@ -464,16 +464,25 @@ function setOutputState(selector, enabled) {
 
 function updateValveState() {
   const valves = state?.valves || {};
-  const ready = valves.available && valves.connected && valves.synchronized;
-  $("#valve-state").textContent = !ready ? "OFFLINE" : valves.testing ? "TESTING" : valves.busy ? "BUSY" : "READY";
+  const channels = Array.isArray(valves.channels) ? valves.channels : [];
+  const sequence = Array.isArray(valves.test_sequence) ? valves.test_sequence : [];
+  const ready = valves.available && valves.connected && valves.synchronized && channels.length === 7;
+  $("#valve-state").textContent = !ready ? "OFFLINE" : valves.testing ? "TESTING" : valves.busy ? "BUSY" : valves.sorting_enabled === false ? "COMMISSIONING" : "READY";
   $("#valve-state").classList.toggle("on", Boolean(valves.testing));
+  $("#valve-sequence").textContent = sequence.length ? sequence.join(" → ") : "Waiting for seven-valve mapping…";
+  $("#valve-mapping").textContent = channels.length ? "CamL left to right: " + channels.map(channel => `${channel.label} = ${channel.physical_valve} / ${channel.terminal} / GPIO${channel.gpio}`).join(" · ") : "Connect the updated S2 valve controller to read its channel map.";
+  if (sequence.length && Number.isFinite(valves.pulse_ms) && Number.isFinite(valves.spacing_ms)) {
+    const duration = ((sequence.length - 1) * valves.spacing_ms + valves.pulse_ms) / 1000;
+    $("#valve-timing").textContent = `${valves.pulse_ms} ms on per channel, pulse starts ${valves.spacing_ms} ms apart · ${duration.toFixed(2)} seconds total. Also runs at boot and switches LEDs and valve FETs.`;
+  }
   $("#valve-status").textContent = valves.error || (!ready
-    ? "Start BeanoActuator and connect the valve ESP32 with the updated firmware."
-    : valves.testing ? "Running −V1 → V0 → +V1. All outputs return off after the sequence."
+    ? "Start BeanoActuator and connect the S2 with seven-valve firmware."
+    : valves.testing ? "Running V1 → V7, right to left as viewed by CamL. All outputs return off after the sequence."
     : valves.busy ? "Sorting outputs are busy. Wait until they are idle to test."
-    : "Ready · 50 ms on, 450 ms off between channels · 1.05 seconds total.");
+    : valves.sorting_enabled === false ? "Channel tests ready. Automatic sorting is disabled pending nozzle alignment."
+    : "Ready for the seven-channel test.");
   $("#test-valves").disabled = !isOwner() || !state?.connection?.connected || !ready || valves.testing || valves.busy || valveRequestPending;
-  $("#stop-valves").disabled = !ready;
+  $("#stop-valves").disabled = !(valves.available && valves.connected && valves.synchronized);
 }
 
 function setToggle(selector, enabled, onLabel, offLabel) {

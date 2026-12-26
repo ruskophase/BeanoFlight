@@ -48,6 +48,27 @@ class ESP32ActuatorTests(unittest.TestCase):
         self.assertTrue(request.done.is_set())
         self.assertIn("BUSY", request.error)
 
+    def test_manual_test_observations_track_outputs_and_reset_on_next_test(self):
+        service = ESP32ActuatorService(commissioning=True)
+        service.connected = service.synchronized = True
+        for sequence in range(2):
+            request = service._queue_control("TEST")
+            serial = Mock()
+            service._send_control_requests(serial)
+            request_id = decode_protocol_line(serial.write.call_args.args[0])[1]
+            service._handle_line(encode_protocol_line("ACK", request_id, "TEST", 0, 100), 100000)
+            self.assertTrue(request.done.is_set())
+            self.assertEqual(service.control_status()['test_observations'], [])
+            masks = [mask for channel in range(7) for mask in (1 << channel, 0)]
+            for i, mask in enumerate(masks):
+                board_us = sequence * 4000000 + i * 250000 + 100
+                service._handle_line(encode_protocol_line(
+                    "PONG", 99, board_us, board_us, FIRMWARE_PROTOCOL, "boot",
+                    f"{mask:08X}", int(i < len(masks) - 1)), board_us * 1000 + 100000)
+            observations = service.control_status()['test_observations']
+            self.assertEqual([o['mask'] for o in observations], masks)
+            self.assertFalse(service.control_status()['testing'])
+
     def test_expired_test_is_not_sent_later(self):
         service = ESP32ActuatorService()
         service.connected = service.synchronized = True
@@ -92,26 +113,30 @@ class ESP32ActuatorTests(unittest.TestCase):
         self.assertTrue(service._controls.empty())
 
     def test_populated_channels_follow_caml_left_to_right(self):
-        self.assertEqual(GATE_GPIO_MAP, {-1: 1, 0: 2, 1: 3})
+        self.assertEqual(GATE_GPIO_MAP, {-3: 7, -2: 6, -1: 5, 0: 4, 1: 3, 2: 2, 3: 1})
 
-    def test_gate_mask_encodes_only_three_populated_channels(self):
-        for gate, mask in ((-1, 1), (0, 2), (1, 4)):
+    def test_gate_mask_encodes_seven_physical_channels_in_reversed_order(self):
+        for gate, mask in ((3, 1), (2, 2), (1, 4), (0, 8), (-1, 16), (-2, 32), (-3, 64)):
             with self.subTest(gate=gate):
                 self.assertEqual(gate_indices_to_mask((gate,)), mask)
-        self.assertEqual(gate_indices_to_mask((-1, 0, 1)), 7)
-        for gate in (-10, -2, 2, 10):
+        self.assertEqual(gate_indices_to_mask((-3, -2, -1, 0, 1, 2, 3)), 127)
+        self.assertEqual(gate_indices_to_mask((-1, 0, 1)), 28)
+        for gate in (-10, -4, 4, 10):
             with self.subTest(gate=gate), self.assertRaises(ESP32ProtocolError):
                 gate_indices_to_mask((gate,))
 
     def test_gate_states_decode_compact_board_mask(self):
         service = ESP32ActuatorService()
-        service._gate_mask = 0b101
-        self.assertEqual(service.gate_states, {-1: True, 0: False, 1: True})
+        for driver in range(1, 8):
+            service._gate_mask = 1 << (driver - 1)
+            self.assertEqual([gate for gate, on in service.gate_states.items() if on], [4 - driver])
 
     def test_old_or_unidentified_firmware_cannot_synchronize(self):
-        for fields in ((1, 1000, 900), (1, 1000, 900, "beano-actuator-v1", "1234")):
+        for fields in ((1, 1000, 900), (1, 1000, 900, "beano-actuator-v1", "1234"),
+                       (1, 1000, 900, "beano-actuator-v3-3valve", "1234", "00000000", 0)):
             with self.subTest(fields=fields):
                 service = ESP32ActuatorService()
+                service.synchronized = True
                 with self.assertRaises(ESP32ProtocolError):
                     service._handle_line(encode_protocol_line("PONG", *fields), 1_100_000)
                 self.assertFalse(service.synchronized)
@@ -129,19 +154,23 @@ class ESP32ActuatorTests(unittest.TestCase):
     def test_admission_rejects_unpopulated_channel_before_queueing(self):
         service = ESP32ActuatorService()
         service.connected = service.synchronized = True
-        plan = self._future_plan((0, 2))
+        plan = self._future_plan((0, 4))
         accepted, detail = service._accept_plan(plan)
         self.assertFalse(accepted)
-        self.assertIn("gate 2 has no ESP32 GPIO", detail)
+        self.assertIn("gate 4 has no ESP32 GPIO", detail)
         self.assertTrue(service._plans.empty())
         self.assertEqual(service.plans_rejected, 1)
 
     def test_scheduled_channels_reach_board_as_compact_mask(self):
         for gates, mask in (
-            ((-1,), "00000001"),
-            ((0,), "00000002"),
+            ((3,), "00000001"),
+            ((2,), "00000002"),
             ((1,), "00000004"),
-            ((-1, 0, 1), "00000007"),
+            ((0,), "00000008"),
+            ((-1,), "00000010"),
+            ((-2,), "00000020"),
+            ((-3,), "00000040"),
+            ((-3, -2, -1, 0, 1, 2, 3), "0000007F"),
         ):
             with self.subTest(gates=gates):
                 service = ESP32ActuatorService()
@@ -153,6 +182,24 @@ class ESP32ActuatorTests(unittest.TestCase):
                 fields = decode_protocol_line(serial.write.call_args.args[0])
                 self.assertEqual(fields[0], "SCHEDULE")
                 self.assertEqual(fields[3], mask)
+
+    def test_commissioning_allows_manual_test_but_rejects_sorting(self):
+        service = ESP32ActuatorService(commissioning=True)
+        service.connected = service.synchronized = True
+        accepted, reason = service._accept_plan(self._future_plan((3,)))
+        self.assertFalse(accepted)
+        self.assertIn("commissioning", reason)
+        self.assertTrue(service._plans.empty())
+        self.assertTrue(service.request_led_test())
+        self.assertFalse(service.control_status()['sorting_enabled'])
+
+    def test_status_exposes_physical_wiring_and_actual_test_order(self):
+        status = ESP32ActuatorService().control_status()
+        self.assertEqual([c['physical_valve'] for c in status['channels']],
+                         ['V7', 'V6', 'V5', 'V4', 'V3', 'V2', 'V1'])
+        self.assertEqual(status['test_sequence'],
+                         ['V1 (+V3)', 'V2 (+V2)', 'V3 (+V1)', 'V4 (V0)',
+                          'V5 (-V1)', 'V6 (-V2)', 'V7 (-V3)'])
 
     @staticmethod
     def _future_plan(gates):

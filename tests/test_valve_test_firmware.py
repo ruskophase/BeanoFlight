@@ -16,8 +16,8 @@ int main(void) {
     valve_test_t test = {0};
     assert(valve_test_mask(&test, 0) == 0);
     for (int boot = 0; boot <= 1; ++boot) {
-        unsigned channels = boot ? 7 : 3;
-        uint64_t end = boot ? 3050000 : 1050000;
+        unsigned channels = 7;
+        uint64_t end = 3050000;
         valve_test_start(&test, 100, boot);
         assert(test.autonomous == (bool)boot);
         assert(valve_test_mask(&test, 99) == 0);
@@ -40,7 +40,7 @@ int main(void) {
     valve_test_start(&test, 2000000, false);
     assert(valve_test_mask(&test, 2000000) == 1);
     assert(valve_test_mask(&test, 2550000) == 0); // Missed window is not replayed.
-    assert(valve_test_mask(&test, 4000000) == 0);
+    assert(valve_test_mask(&test, 6000000) == 0);
     assert(!test.active);
 }
 '''

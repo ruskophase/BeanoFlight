@@ -9,7 +9,7 @@
     <meta name="sorter-csrf" content="{{ csrf }}">
     <meta name="sorter-connection" content="{{ connection.id }}">
     <link rel="stylesheet" href="/static/sorter_controls.css?v=20261217">
-    <script src="/static/sorter_controls.js?v=20261217.3" defer></script>
+    <script src="/static/sorter_controls.js?v=20261226.1" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -291,9 +291,9 @@
             <span class="output-state" id="valve-state">OFFLINE</span>
           </div>
           <div class="info-callout">
-            <strong>−V1 → V0 → +V1</strong>
-            <p>Left to right as viewed by CamL · GPIO1, GPIO2, GPIO3.</p>
-            <p>Each output switches on for 50 ms, with pulse starts 500 ms apart.
+            <strong id="valve-sequence">V1 → V2 → V3 → V4 → V5 → V6 → V7</strong>
+            <p id="valve-mapping">Right to left as viewed by CamL · +V3, +V2, +V1, V0, −V1, −V2, −V3.</p>
+            <p id="valve-timing">Each output switches on for 50 ms, with pulse starts 500 ms apart.
               This also runs once at boot and switches both LEDs and FETs.</p>
           </div>
           <p id="valve-status" aria-live="polite">Connecting to BeanoActuator…</p>

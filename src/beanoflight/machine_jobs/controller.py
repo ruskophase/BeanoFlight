@@ -261,6 +261,7 @@ class Controller:
 def valve_status(controller):
     state = controller.state().get('valves', {})
     ready = bool(state.get('connected') and state.get('synchronized') and not state.get('testing')
+                 and state.get('sorting_enabled', True)
                  and not state.get('busy') and not any(state.get('gate_states', {}).values()))
     return {'ready': ready, 'connected': bool(state.get('connected')),
             'synchronized': bool(state.get('synchronized'))}

@@ -18,3 +18,4 @@ firmware/*/sdkconfig
 /var/machine-jobs-validation/
 /var/*.log
 /var/qa/
+/var/diagnostics/

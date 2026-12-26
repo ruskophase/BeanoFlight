@@ -103,6 +103,9 @@ def main():
                                {'enabled':False,'threshold_mm':123,'kp':5,'ki':1} for _, body in machine.calls)
                     assert machine.state['conveyor']['enabled'] and machine.state['conveyor']['direction'] == 'forward'
                     assert machine.state['triggers']['enabled'] and machine.state['strobe']['enabled']
+                    expect(panel.locator('#valve-sequence')).to_have_text('V1 (+V3) → V2 (+V2) → V3 (+V1) → V4 (V0) → V5 (-V1) → V6 (-V2) → V7 (-V3)')
+                    expect(panel.locator('#valve-timing')).to_contain_text('3.05 seconds total')
+                    expect(panel.locator('#valve-status')).to_contain_text('Automatic sorting is disabled')
                     panel.locator('#test-valves').click()
                     panel.locator('#stop-valves').click()
                     panel.locator('#stop-all').click()
@@ -144,6 +147,7 @@ def main():
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
                         assert panel.locator('html').evaluate('el => el.scrollWidth <= window.innerWidth + 1')
                         page.screenshot(path=str(artifacts/f'controls-{width}.png'), full_page=True)
+                    page.set_viewport_size({'width':1440,'height':1050})
                     panel.locator('#take-control').click()
                     expect(panel.locator('#control-message')).to_contain_text('You have control')
                     page.get_by_role('link',name='Containers',exact=True).click()

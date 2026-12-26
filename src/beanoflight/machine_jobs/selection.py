@@ -17,6 +17,7 @@ from ..registry_sqlite import SQLiteBeanRepository
 from ..registry_zmq import ZeroMQRegistryServer
 from ..sorter import _select_gate_indices
 from ..actuation_transport import ActuationPlan, ActuationPulse
+from ..valve_channels import NOZZLE_MAP_CHANNELS
 
 from . import LIVE_CUTOFF, SELECT_ALL, VALVE_RECIPES
 RULES = {
@@ -81,7 +82,7 @@ def plan_for(prediction, neighbours, timestamp, clock, valves, now, end_ns, *, r
     for item in prediction.gates:
         if item.gate.index not in gates:continue
         at=item.crossing_timestamp_ns
-        if at is None or item.gate.valve_channel not in (9,10,11):
+        if at is None or item.gate.valve_channel not in NOZZLE_MAP_CHANNELS:
             raise RuntimeError('Incomplete calibrated valve mapping')
         windows.append(GateWindow(item.gate.index,at,at-round(valves['lead_ms']*1e6),
                                   at+round(valves['lag_ms']*1e6),item.gate.valve_channel))

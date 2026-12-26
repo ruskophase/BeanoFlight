@@ -19,8 +19,8 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 
-#define PROTOCOL_VERSION "beano-actuator-v3-3valve"
-#define GATE_COUNT 3
+#define PROTOCOL_VERSION "beano-actuator-v4-7valve"
+#define GATE_COUNT 7
 #define MAX_PLANS 64
 #define EVENT_QUEUE_LENGTH 128
 #define TIMER_TICK_US 100
@@ -56,7 +56,8 @@ typedef struct {
     uint64_t timestamp_us;
 } gate_event_t;
 
-// Physical V1–V7 on J2–J8. Only the first three are addressable by a sort.
+// Mask bits 0–6 address physical V1–V7 on J2–J8 / GPIO1–7.
+// The installed nozzle order is RIGHT to LEFT as viewed by CamL.
 static const gpio_num_t gate_gpios[] = {
     1, 2, 3, 4, 5, 6, 7,
 };

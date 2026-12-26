@@ -28,6 +28,7 @@ class ActuatorApp(tk.Tk):
         actuation_endpoint: str = DEFAULT_ACTUATION_ENDPOINT,
         serial_port: str = DEFAULT_ESP32_PORT,
         show_activity: bool = True,
+        commissioning: bool = False,
     ) -> None:
         super().__init__(className="Beano Actuator")
         self.title("BeanoActuator — ESP32 Gate Controller")
@@ -41,6 +42,7 @@ class ActuatorApp(tk.Tk):
         self.status_var = tk.StringVar(value="Starting…")
         self.counts_var = tk.StringVar(value="No plans received")
         self.show_activity_var = tk.BooleanVar(value=show_activity)
+        self.commissioning = commissioning
         self._activities: queue.Queue[ActuatorActivity] = queue.Queue(maxsize=256)
         self.service: ESP32ActuatorService | None = None
         self._build()
@@ -76,8 +78,8 @@ class ActuatorApp(tk.Tk):
         for offset, (gate, gpio) in enumerate(GATE_GPIO_MAP.items()):
             ttk.Label(
                 mapping,
-                text=f"{GATE_LABELS[gate]} → GPIO{gpio}",
-                width=14,
+                text=f"{GATE_LABELS[gate]} → V{gpio} / GPIO{gpio}",
+                width=19,
             ).grid(row=offset // 7, column=offset % 7, sticky=tk.W, pady=2)
 
         activity_frame = ttk.LabelFrame(
@@ -99,6 +101,7 @@ class ActuatorApp(tk.Tk):
             actuation_endpoint=self.actuation_endpoint,
             serial_port=self.serial_port_var.get().strip() or DEFAULT_ESP32_PORT,
             activity=self._post_activity,
+            commissioning=self.commissioning,
         )
         self.service.start()
         self.status_var.set("Connecting to ESP32-S2…")
@@ -180,6 +183,8 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--serial", default=DEFAULT_ESP32_PORT)
     result.add_argument("--no-activity-log", action="store_true")
     result.add_argument("--headless", action="store_true", help="Run the USB service and WebGUI bridge without a window")
+    result.add_argument("--commissioning", action="store_true",
+                        help="Allow manual channel tests but reject automatic sorting plans until nozzle alignment is commissioned")
     return result
 
 
@@ -191,6 +196,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             registry_endpoint=arguments.registry,
             actuation_endpoint=arguments.plans,
             serial_port=arguments.serial,
+            commissioning=arguments.commissioning,
         )
         service.start()
         try:
@@ -207,6 +213,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         actuation_endpoint=arguments.plans,
         serial_port=arguments.serial,
         show_activity=not arguments.no_activity_log,
+        commissioning=arguments.commissioning,
     ).mainloop()
 
 

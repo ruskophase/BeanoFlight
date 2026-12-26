@@ -354,7 +354,7 @@ class Runner:
                 if self.emergency.is_set():raise RuntimeError('Immediate Stop all requested')
                 if self.selective:
                     if not valve_status(self.controller)['ready']:
-                        raise RuntimeError('BeanoActuator must be connected, synchronized and idle')
+                        raise RuntimeError('BeanoActuator must be connected, synchronized, idle and enabled for sorting; commissioning mode permits channel tests only')
                 paths={c:Path('/dev/shm')/('beano-job-'+self.key+'-'+c+'.raw') for c in ('CamL','CamR')}
                 producer=FastCapLiveProducer(pack,self.root/'raw',paths,duration_seconds=max_wall,frame_rate_hz=fps,
                     controller_url=self.config['controller_url'].rstrip('/')+'/api/state',test_override=True,
@@ -375,8 +375,8 @@ class Runner:
             nozzle=nozzle_snapshot if live else None
             layout=resolve_gate_layout(calibration,nozzle)
             if self.selective:
-                if tuple(g.valve_channel for g in layout.gates)!=(9,10,11):
-                    raise RuntimeError('Live sorting requires the calibrated three wired valve channels')
+                from ..valve_channels import validate_wired_layout
+                validate_wired_layout(layout)
             engine=AnalysisEngine(calibration,RawGreenDetector(DetectorSettings().updated(close_kernel=3),
                 retain_component_geometry=provisional),background,
                 gate_layout=layout,positions_mapper=lambda p:calibration.pixels_to_mm(source.undistort_points(p)))

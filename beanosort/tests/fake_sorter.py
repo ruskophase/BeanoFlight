@@ -22,7 +22,12 @@ class FakeMachine:
             'vibration_motor': {'enabled': False, 'frequency_hz': 4000, 'duty_percent': 38, 'direction': 'clockwise'},
             'conveyor': {'enabled': False, 'speed_sps': 20, 'acceleration_sps2': 10, 'direction': 'reverse',
                 'driver_enabled': False, 'current_speed_sps': 0, 'min_speed_sps': 10, 'max_speed_sps': 5000},
-            'valves': {'available': True, 'connected': True, 'synchronized': True, 'testing': False, 'busy': False},
+            'valves': {'available': True, 'connected': True, 'synchronized': True, 'testing': False, 'busy': False,
+                       'pulse_ms': 50, 'spacing_ms': 500, 'sorting_enabled': False,
+                       'channels': [dict(gate=g, label='V0' if g==0 else f"{'+' if g>0 else '-'}V{abs(g)}",
+                                         physical_valve=f'V{p}', terminal=f'J{p+1}', gpio=p)
+                                    for g,p in ((-3,7),(-2,6),(-1,5),(0,4),(1,3),(2,2),(3,1))],
+                       'test_sequence': ['V1 (+V3)', 'V2 (+V2)', 'V3 (+V1)', 'V4 (V0)', 'V5 (-V1)', 'V6 (-V2)', 'V7 (-V3)']},
         }
 
     def request(self, connection, action, body=None):
