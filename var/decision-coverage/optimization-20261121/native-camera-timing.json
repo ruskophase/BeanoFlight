@@ -1,0 +1,125 @@
+{
+  "machine": "Jetson",
+  "mode": "camera triggers and strobe only",
+  "feed": false,
+  "record_images": false,
+  "settings": "Candidate 3",
+  "rate_hz": 59.5,
+  "warmup": 30,
+  "frames": 600,
+  "final_idle": true,
+  "source_statistics": {
+    "enabled": true,
+    "localizer": "single-green contour boxes with dual-green fallback",
+    "dual_green_fallbacks": 0,
+    "failure_counts": {},
+    "failure_examples": [],
+    "transport": "FastCap shared-memory latest-frame v1",
+    "caml_green_lookup": "numpy",
+    "background_samples": 15,
+    "sequence_drops": {
+      "CamL": 0,
+      "CamR": 0
+    },
+    "unmatched_frames": {
+      "CamL": 0,
+      "CamR": 0
+    },
+    "pairs_delivered": 630,
+    "maximum_pair_skew_us": 1.0
+  },
+  "capture_events": {
+    "live_command_start": 1,
+    "warning": 1,
+    "controls_configured": 1,
+    "ready": 1,
+    "clock_sample": 12,
+    "synchronized": 1,
+    "transport_probe": 170,
+    "progress": 22,
+    "signal": 1,
+    "error": 1,
+    "live_command_complete": 1
+  },
+  "stages": {
+    "current": {
+      "pre_green_age_ms": {
+        "min": 20.176393,
+        "p50": 20.525375,
+        "p95": 20.806435750000002,
+        "p99": 20.87670302,
+        "max": 21.204057
+      },
+      "green_ms": {
+        "min": 2.583083,
+        "p50": 2.6682535,
+        "p95": 2.7815226,
+        "p99": 2.87387024,
+        "max": 3.194109
+      },
+      "frame_ready_age_ms": {
+        "min": 22.887121,
+        "p50": 23.3004235,
+        "p95": 23.610516099999998,
+        "p99": 23.74876035,
+        "max": 25.69874
+      },
+      "first_successful_snapshot_start_age_ms": {
+        "min": 19.466277,
+        "p50": 19.764640999999997,
+        "p95": 20.0255039,
+        "p99": 20.08831356,
+        "max": 20.105825
+      },
+      "two_snapshot_read_ms": {
+        "min": 0.629331,
+        "p50": 0.6819234999999999,
+        "p95": 0.7253794,
+        "p99": 0.75439416,
+        "max": 1.002045
+      }
+    }
+  },
+  "native_transport": {
+    "CamR": {
+      "samples": 75,
+      "buffer_flags": [
+        8193
+      ],
+      "sensor_to_dq_ms": {
+        "min": 16.489966,
+        "p50": 16.509448,
+        "p95": 16.528228,
+        "p99": 16.5482192,
+        "max": 16.555449
+      },
+      "dq_to_published_ms": {
+        "min": 2.942966,
+        "p50": 3.021592,
+        "p95": 3.0572829,
+        "p99": 3.0900502000000003,
+        "max": 3.154556
+      }
+    },
+    "CamL": {
+      "samples": 75,
+      "buffer_flags": [
+        8193
+      ],
+      "sensor_to_dq_ms": {
+        "min": 16.491165,
+        "p50": 16.510688,
+        "p95": 16.5410646,
+        "p99": 16.770652520000002,
+        "max": 17.402762
+      },
+      "dq_to_published_ms": {
+        "min": 2.940757,
+        "p50": 2.985943,
+        "p95": 3.0631485,
+        "p99": 3.17827684,
+        "max": 3.226846
+      }
+    }
+  }
+}

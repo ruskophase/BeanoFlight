@@ -1,0 +1,1106 @@
+{
+  "standalone_job_id": "205c98d7-abfe-5096-9e4e-9ac33cfd9732",
+  "recipe": "all_pass_through",
+  "settings": "Candidate 3",
+  "rate_hz": 59.5,
+  "live_job": {
+    "active_seconds": 60.002,
+    "elapsed_seconds": 66.857,
+    "state": "completed",
+    "image_mode": "none",
+    "metrics": {
+      "beans_with_colour": 248,
+      "beans_with_timely_measurements": 248,
+      "beans_without_measurements": 4,
+      "failed_measurements": 42,
+      "finalized_beans": 252,
+      "frames_processed": 3674,
+      "last_frame_age_ms": 26.048,
+      "measurement_attempts": 291,
+      "measurement_opportunities": 291,
+      "measurement_processing_ms_total": 776.7962759999999,
+      "measurements": 248,
+      "measurements_before_deadline": 248,
+      "measurements_used_for_decisions": 0,
+      "opportunities_skipped_busy": 0,
+      "pending_measurements": 0,
+      "shadow_confirmed_ready_on_time": 248,
+      "shadow_fresh_ready_on_time": 246,
+      "tracked_beans": 252
+    },
+    "source_statistics": {
+      "background_samples": 15,
+      "dual_green_fallbacks": 42,
+      "enabled": true,
+      "failure_counts": {
+        "no_local_camr_component": 42
+      },
+      "failure_examples": [],
+      "localizer": "single-green contour boxes with dual-green fallback",
+      "maximum_pair_skew_us": 1.0,
+      "pairs_delivered": 3674,
+      "sequence_drops": {
+        "CamL": 37,
+        "CamR": 37
+      },
+      "transport": "FastCap shared-memory latest-frame v1",
+      "unmatched_frames": {
+        "CamL": 1,
+        "CamR": 0
+      }
+    }
+  },
+  "timing_profile": {
+    "frames": 3674,
+    "profile": "stereo_decision_shadow_v1",
+    "source_to_frame_ready_ms": {
+      "max": 365.717041015625,
+      "min": 23.064495086669922,
+      "p50": 23.58535671234131,
+      "p95": 23.906037712097167,
+      "p99": 24.100372638702392
+    },
+    "source_to_tracking_complete_ms": {
+      "max": 368.4605712890625,
+      "min": 25.38603973388672,
+      "p50": 26.145028114318848,
+      "p95": 27.371785640716553,
+      "p99": 27.994762477874755
+    },
+    "unconfirmed_tracks": 1
+  },
+  "unmatched_confirmed_tracks": [
+    {
+      "bean_sequence": 218,
+      "attempts": 20,
+      "failures": {
+        "no_stereo_match": 20
+      }
+    },
+    {
+      "bean_sequence": 223,
+      "attempts": 12,
+      "failures": {
+        "no_stereo_match": 12
+      }
+    },
+    {
+      "bean_sequence": 228,
+      "attempts": 6,
+      "failures": {
+        "no_stereo_match": 6
+      }
+    },
+    {
+      "bean_sequence": 234,
+      "attempts": 4,
+      "failures": {
+        "no_stereo_match": 4
+      }
+    }
+  ],
+  "unconfirmed_track_104_offline_probe": {
+    "matched_first_frame": true,
+    "fresh_in_job": null,
+    "attempts": [
+      {
+        "t": 456091438602000,
+        "centre": [
+          747.328125,
+          114.83984375
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 11.027920722961426,
+          "camr_lab_l_mean": 17.708538055419922,
+          "caml_area_mm2": 11.909589408553218,
+          "camr_area_mm2": 3.170724067641152
+        }
+      }
+    ],
+    "recovery": [
+      {
+        "timestamp_ns": 456091455408000,
+        "position": [
+          1.6861197195808417,
+          -17.092317349749443
+        ],
+        "crossing": 456091513296825,
+        "disparity_change_px": 1.4249400405291897,
+        "area_ratio_to_first": 0.970703125,
+        "centroid_difference_mm": 1.6701733808353998,
+        "gates": [
+          3
+        ],
+        "slack_ms": 21.729496,
+        "age_ms": 28.159329
+      }
+    ]
+  },
+  "unconfirmed_track_104_independent_next_positions": [
+    {
+      "offset_after_candidate": 1,
+      "predicted": [
+        755.5696363146269,
+        560.8097279341292
+      ],
+      "thresholds": {
+        "10": {
+          "left": [
+            755.8457538994801,
+            560.2790294627383
+          ],
+          "right": [
+            690.5837231057062,
+            565.9270346117867
+          ],
+          "left_position_error_mm": 0.04571688308469792
+        },
+        "16": {
+          "left": [
+            755.4816753926701,
+            563.9633507853403
+          ],
+          "right": null,
+          "left_position_error_mm": 0.2406854372678999
+        },
+        "22": {
+          "left": [
+            737.801652892562,
+            568.198347107438
+          ],
+          "right": null,
+          "left_position_error_mm": 1.4700171051737276
+        }
+      }
+    },
+    {
+      "offset_after_candidate": 2,
+      "predicted": [
+        759.488158600857,
+        838.0016831712603
+      ],
+      "thresholds": {
+        "10": {
+          "left": [
+            756.5454545454545,
+            838.9825528007347
+          ],
+          "right": [
+            683.5040286481648,
+            843.3840644583706
+          ],
+          "left_position_error_mm": 0.23708307735394563
+        },
+        "16": {
+          "left": [
+            737.448275862069,
+            842.1609195402299
+          ],
+          "right": [
+            673.6289592760181,
+            863.5113122171946
+          ],
+          "left_position_error_mm": 1.7133027828737564
+        },
+        "22": {
+          "left": null,
+          "right": null,
+          "left_position_error_mm": null
+        }
+      }
+    }
+  ],
+  "drain_comparison_motors_stopped": {
+    "settings": "Candidate 3",
+    "rate_hz": 59.5,
+    "trials": [
+      {
+        "repetition": 1,
+        "mode": "blocking",
+        "ack_ms": 381.727101,
+        "skipped": 22,
+        "largest_reader_gap_ms": 386.538
+      },
+      {
+        "repetition": 1,
+        "mode": "worker",
+        "ack_ms": 288.603396,
+        "skipped": 0,
+        "largest_reader_gap_ms": 16.807
+      },
+      {
+        "repetition": 2,
+        "mode": "worker",
+        "ack_ms": 405.163089,
+        "skipped": 0,
+        "largest_reader_gap_ms": 16.806
+      },
+      {
+        "repetition": 2,
+        "mode": "blocking",
+        "ack_ms": 181.871647,
+        "skipped": 10,
+        "largest_reader_gap_ms": 184.866
+      },
+      {
+        "repetition": 3,
+        "mode": "worker",
+        "ack_ms": 209.707655,
+        "skipped": 0,
+        "largest_reader_gap_ms": 16.807
+      },
+      {
+        "repetition": 3,
+        "mode": "blocking",
+        "ack_ms": 306.156987,
+        "skipped": 17,
+        "largest_reader_gap_ms": 302.508
+      },
+      {
+        "repetition": 4,
+        "mode": "blocking",
+        "ack_ms": 316.813784,
+        "skipped": 18,
+        "largest_reader_gap_ms": 319.314
+      },
+      {
+        "repetition": 4,
+        "mode": "worker",
+        "ack_ms": 211.002699,
+        "skipped": 0,
+        "largest_reader_gap_ms": 16.807
+      },
+      {
+        "repetition": 5,
+        "mode": "blocking",
+        "ack_ms": 247.569693,
+        "skipped": 14,
+        "largest_reader_gap_ms": 252.09
+      },
+      {
+        "repetition": 5,
+        "mode": "worker",
+        "ack_ms": 269.040476,
+        "skipped": 0,
+        "largest_reader_gap_ms": 16.806
+      },
+      {
+        "repetition": 6,
+        "mode": "blocking",
+        "ack_ms": 284.988199,
+        "skipped": 16,
+        "largest_reader_gap_ms": 285.701
+      },
+      {
+        "repetition": 6,
+        "mode": "worker",
+        "ack_ms": 412.943495,
+        "skipped": 0,
+        "largest_reader_gap_ms": 16.807
+      }
+    ],
+    "motors_enabled": false,
+    "final_idle": true
+  },
+  "historical_drain": [
+    {
+      "job": "2f5f40e8-5220-5850-8370-a54e70a3847f",
+      "drain_event_sequence": 2478,
+      "status": "bracketed",
+      "frame_rate_hz": 59.5,
+      "source_interval_ms": 336.119,
+      "runner_frames_advanced": 1,
+      "inferred_skips": 19,
+      "right_sequence_skips_in_measurement_bracket": 19,
+      "measurement_bracket_frames": [
+        3552,
+        3565
+      ]
+    },
+    {
+      "job": "e05f1a5a-64e3-595a-a886-c875133c39bb",
+      "drain_event_sequence": 2503,
+      "status": "bracketed",
+      "frame_rate_hz": 59.5,
+      "source_interval_ms": 386.537,
+      "runner_frames_advanced": 5,
+      "inferred_skips": 18,
+      "right_sequence_skips_in_measurement_bracket": 18,
+      "measurement_bracket_frames": [
+        3541,
+        3550
+      ]
+    },
+    {
+      "job": "a54c8532-fb32-5974-9029-54f27070f4b0",
+      "drain_event_sequence": 2281,
+      "status": "bracketed",
+      "frame_rate_hz": 59.5,
+      "source_interval_ms": 537.791,
+      "runner_frames_advanced": 12,
+      "inferred_skips": 20,
+      "right_sequence_skips_in_measurement_bracket": 20,
+      "measurement_bracket_frames": [
+        3552,
+        3568
+      ]
+    },
+    {
+      "job": "e3f70593-f5c1-5f6a-bef6-ba560fc2997a",
+      "drain_event_sequence": 11363,
+      "status": "bracketed",
+      "frame_rate_hz": 59.5,
+      "source_interval_ms": 823.492,
+      "runner_frames_advanced": 40,
+      "inferred_skips": 9,
+      "right_sequence_skips_in_measurement_bracket": 9,
+      "measurement_bracket_frames": [
+        17781,
+        17825
+      ]
+    },
+    {
+      "job": "9872e662-5926-523e-b933-48fbc30c1a17",
+      "drain_event_sequence": 2172,
+      "status": "bracketed",
+      "frame_rate_hz": 59.5,
+      "source_interval_ms": 336.119,
+      "runner_frames_advanced": 12,
+      "inferred_skips": 8,
+      "right_sequence_skips_in_measurement_bracket": 8,
+      "measurement_bracket_frames": [
+        3550,
+        3566
+      ]
+    },
+    {
+      "job": "764e895a-3944-57cc-8b5c-b5e45af2de39",
+      "drain_event_sequence": 2493,
+      "status": "bracketed",
+      "frame_rate_hz": 59.5,
+      "source_interval_ms": 436.955,
+      "runner_frames_advanced": 16,
+      "inferred_skips": 10,
+      "right_sequence_skips_in_measurement_bracket": 10,
+      "measurement_bracket_frames": [
+        3536,
+        3557
+      ]
+    },
+    {
+      "job": "da1e20d1-c023-518c-8ad8-23db3a8db925",
+      "drain_event_sequence": 12104,
+      "status": "bracketed",
+      "frame_rate_hz": 59.5,
+      "source_interval_ms": 386.537,
+      "runner_frames_advanced": 10,
+      "inferred_skips": 13,
+      "right_sequence_skips_in_measurement_bracket": 13,
+      "measurement_bracket_frames": [
+        17826,
+        17840
+      ]
+    },
+    {
+      "job": "1691990d-9e21-505d-aab5-c29cba4c4b56",
+      "drain_event_sequence": 2234,
+      "status": "observations unavailable on one side"
+    },
+    {
+      "job": "ecda6911-4f28-5d09-89d9-8d064f9e58bf",
+      "drain_event_sequence": 2183,
+      "status": "bracketed",
+      "frame_rate_hz": 59.5,
+      "source_interval_ms": 168.06,
+      "runner_frames_advanced": 1,
+      "inferred_skips": 9
+    },
+    {
+      "job": "205c98d7-abfe-5096-9e4e-9ac33cfd9732",
+      "drain_event_sequence": 2306,
+      "status": "bracketed",
+      "frame_rate_hz": 59.5,
+      "source_interval_ms": 285.702,
+      "runner_frames_advanced": 1,
+      "inferred_skips": 16,
+      "right_sequence_skips_in_measurement_bracket": 16,
+      "measurement_bracket_frames": [
+        3566,
+        3571
+      ]
+    }
+  ],
+  "archived_gate_disagreements": [
+    {
+      "track": 721,
+      "frame": 3183,
+      "later_pixels": {
+        "3184": [
+          [
+            944.67,
+            699.37
+          ],
+          [
+            502.65,
+            698.47
+          ]
+        ]
+      },
+      "first": [
+        [
+          1265.76,
+          235.07
+        ],
+        [
+          193.33,
+          229.14
+        ]
+      ],
+      "candidate_pixels": [
+        [
+          1259.6710059171598,
+          469.81775147928994
+        ],
+        [
+          174.44042232277528,
+          448.8989441930618
+        ]
+      ],
+      "evidence": [
+        {
+          "frame": 3184,
+          "left_right": [
+            [
+              1220.4102564102564,
+              738.3760683760684
+            ],
+            [
+              159.50943396226415,
+              717.0788013318535
+            ]
+          ]
+        },
+        {
+          "frame": 3185,
+          "left_right": [
+            null,
+            [
+              156.03720930232558,
+              1015.8449612403101
+            ]
+          ]
+        },
+        {
+          "frame": 3186,
+          "left_right": [
+            null,
+            null
+          ]
+        }
+      ],
+      "visual_review": "later tracker observation on different bean"
+    },
+    {
+      "track": 1973,
+      "frame": 9706,
+      "later_pixels": {
+        "9708": [
+          [
+            1273.92,
+            140.38
+          ],
+          [
+            187.33,
+            134.74
+          ]
+        ]
+      },
+      "first": [
+        [
+          722.54,
+          218.41
+        ],
+        [
+          734.62,
+          224.65
+        ]
+      ],
+      "candidate_pixels": [
+        [
+          711.3648648648649,
+          448.7837837837838
+        ],
+        [
+          697.0899470899471,
+          460.3703703703704
+        ]
+      ],
+      "evidence": [
+        {
+          "frame": 9707,
+          "left_right": [
+            [
+              702.251256281407,
+              723.4472361809045
+            ],
+            [
+              701.058064516129,
+              721.1225806451613
+            ]
+          ]
+        },
+        {
+          "frame": 9708,
+          "left_right": [
+            null,
+            null
+          ]
+        },
+        {
+          "frame": 9709,
+          "left_right": [
+            null,
+            null
+          ]
+        }
+      ],
+      "visual_review": "later tracker observation on different bean"
+    },
+    {
+      "track": 1990,
+      "frame": 9796,
+      "later_pixels": {
+        "9797": [
+          [
+            808.18,
+            759.15
+          ],
+          [
+            637.33,
+            761.07
+          ]
+        ],
+        "9798": [
+          [
+            823.43,
+            1065.0
+          ],
+          [
+            615.19,
+            1066.31
+          ]
+        ]
+      },
+      "first": [
+        [
+          796.79,
+          252.14
+        ],
+        [
+          659.98,
+          256.58
+        ]
+      ],
+      "candidate_pixels": [
+        [
+          798.1005917159763,
+          476.92899408284023
+        ],
+        [
+          645.7345823575332,
+          494.24668227946916
+        ]
+      ],
+      "evidence": [
+        {
+          "frame": 9797,
+          "left_right": [
+            [
+              807.6516853932584,
+              759.6584269662922
+            ],
+            [
+              634.6799163179917,
+              762.489539748954
+            ]
+          ]
+        },
+        {
+          "frame": 9798,
+          "left_right": [
+            [
+              822.8398486759143,
+              1065.3795712484236
+            ],
+            [
+              621.8935837245697,
+              1061.1048513302035
+            ]
+          ]
+        },
+        {
+          "frame": 9799,
+          "left_right": [
+            null,
+            null
+          ]
+        }
+      ],
+      "visual_review": "same bean, forecasts disagree"
+    },
+    {
+      "track": 2189,
+      "frame": 10921,
+      "later_pixels": {
+        "10922": [
+          [
+            361.15,
+            593.75
+          ],
+          [
+            1086.6,
+            606.11
+          ]
+        ]
+      },
+      "first": [
+        [
+          831.58,
+          111.34
+        ],
+        [
+          628.47,
+          115.79
+        ]
+      ],
+      "candidate_pixels": [
+        [
+          827.4559643255295,
+          317.4804905239688
+        ],
+        [
+          622.3065798987708,
+          337.2523499638467
+        ]
+      ],
+      "evidence": [
+        {
+          "frame": 10922,
+          "left_right": [
+            [
+              823.9519408502773,
+              562.6950092421441
+            ],
+            [
+              621.5035971223022,
+              586.136690647482
+            ]
+          ]
+        },
+        {
+          "frame": 10923,
+          "left_right": [
+            null,
+            null
+          ]
+        },
+        {
+          "frame": 10924,
+          "left_right": [
+            null,
+            null
+          ]
+        }
+      ],
+      "visual_review": "later tracker observation on different bean"
+    },
+    {
+      "track": 2212,
+      "frame": 11100,
+      "later_pixels": {
+        "11102": [
+          [
+            773.96,
+            763.03
+          ],
+          [
+            671.35,
+            765.69
+          ]
+        ]
+      },
+      "first": [
+        [
+          759.63,
+          50.69
+        ],
+        [
+          701.41,
+          57.03
+        ]
+      ],
+      "candidate_pixels": [
+        [
+          763.9131693198264,
+          250.80463096960926
+        ],
+        [
+          689.889552238806,
+          253.84477611940298
+        ]
+      ],
+      "evidence": [
+        {
+          "frame": 11101,
+          "left_right": [
+            [
+              768.0528634361234,
+              488.51982378854626
+            ],
+            [
+              681.596694214876,
+              491.07107438016527
+            ]
+          ]
+        },
+        {
+          "frame": 11102,
+          "left_right": [
+            [
+              773.180055401662,
+              763.5650969529086
+            ],
+            [
+              670.2870370370371,
+              764.8117283950618
+            ]
+          ]
+        },
+        {
+          "frame": 11103,
+          "left_right": [
+            [
+              780.1313320825516,
+              1066.2926829268292
+            ],
+            [
+              658.4488188976378,
+              1064.736220472441
+            ]
+          ]
+        }
+      ],
+      "visual_review": "same bean, forecasts disagree"
+    },
+    {
+      "track": 2595,
+      "frame": 13184,
+      "later_pixels": {
+        "13186": [
+          [
+            1144.71,
+            195.09
+          ],
+          [
+            314.87,
+            192.11
+          ]
+        ]
+      },
+      "first": [
+        [
+          676.04,
+          288.71
+        ],
+        [
+          779.36,
+          295.58
+        ]
+      ],
+      "candidate_pixels": [
+        [
+          667.9771167048054,
+          538.8192219679634
+        ],
+        [
+          758.3384615384615,
+          525.5589743589744
+        ]
+      ],
+      "evidence": [
+        {
+          "frame": 13185,
+          "left_right": [
+            [
+              660.8914285714286,
+              797.8742857142857
+            ],
+            [
+              774.1333333333333,
+              805.0315789473684
+            ]
+          ]
+        },
+        {
+          "frame": 13186,
+          "left_right": [
+            null,
+            null
+          ]
+        },
+        {
+          "frame": 13187,
+          "left_right": [
+            null,
+            null
+          ]
+        }
+      ],
+      "visual_review": "later tracker observation on different bean"
+    },
+    {
+      "track": 2846,
+      "frame": 14735,
+      "later_pixels": {
+        "14736": [
+          [
+            695.63,
+            607.35
+          ],
+          [
+            752.85,
+            612.26
+          ]
+        ],
+        "14737": [
+          [
+            688.75,
+            902.98
+          ],
+          [
+            753.22,
+            907.28
+          ]
+        ]
+      },
+      "first": [
+        [
+          693.0,
+          141.1
+        ],
+        [
+          765.73,
+          148.4
+        ]
+      ],
+      "candidate_pixels": [
+        [
+          696.6820388349514,
+          356.997572815534
+        ],
+        [
+          754.5635103926097,
+          361.98152424942265
+        ]
+      ],
+      "evidence": [
+        {
+          "frame": 14736,
+          "left_right": [
+            [
+              695.1319603356217,
+              607.810831426392
+            ],
+            [
+              750.9531116794544,
+              611.3265132139812
+            ]
+          ]
+        },
+        {
+          "frame": 14737,
+          "left_right": [
+            [
+              688.9525581395349,
+              902.9320930232558
+            ],
+            [
+              748.339222614841,
+              903.7773851590106
+            ]
+          ]
+        },
+        {
+          "frame": 14738,
+          "left_right": [
+            null,
+            null
+          ]
+        }
+      ],
+      "visual_review": "same bean, forecasts disagree"
+    }
+  ],
+  "permissive_right_masks": [
+    {
+      "frame": 2084,
+      "track": 329,
+      "measured_ratio": 0.0763144339160704,
+      "mask_native_pixels": 300
+    },
+    {
+      "frame": 2085,
+      "track": 329,
+      "measured_ratio": 0.09590129730773454,
+      "mask_native_pixels": 360
+    },
+    {
+      "frame": 2407,
+      "track": 467,
+      "measured_ratio": 0.06717730470864855,
+      "mask_native_pixels": 140
+    }
+  ],
+  "independent_area_ratio_context": {
+    "20261016T171927.080955Z-beans-90sps-vib28-3nozzles-test-less-RAW.zip": {
+      "samples": 14885,
+      "ratio_below_0p1": 6
+    },
+    "20261017T105257.707004Z-beans-90sps-vib28-gain60-3nozzles-test-less-RAW.zip": {
+      "samples": 13846,
+      "ratio_below_0p1": 0
+    },
+    "20261017T123522.515243Z-beans-90sps-vib28-gain120-3nozzles-test-less-RAW.zip": {
+      "samples": 16666,
+      "ratio_below_0p1": 3
+    }
+  },
+  "conversion_replay": {
+    "methods": [
+      "numpy",
+      "opencv",
+      "fused"
+    ],
+    "associated_tracks": 14,
+    "centroids": 52,
+    "stereo_feature_sets": 12,
+    "exact_agreement": true
+  },
+  "stereo_window_archive": {
+    "local_path": "/home/doceave/beano-evidence/205c98d7-abfe-5096-9e4e-9ac33cfd9732/exception-windows.tar.zst",
+    "bytes": 114453736,
+    "sha256": "e332e932232e1706d3cb934afcc134d03cc6f560208f89691d121ba71883b02a",
+    "archive_vs_original_comparison": "tar --compare and zstd integrity passed",
+    "observer_pairs_including_startup": 3770,
+    "unique_retained_pairs": 120,
+    "case_windows": 16,
+    "background_pairs": 3,
+    "raw_width": 1456,
+    "raw_height": 1088,
+    "raw_stride": 2944,
+    "cases": {
+      "1": {
+        "first": 456062649954000,
+        "reasons": [
+          "ordinary_control"
+        ]
+      },
+      "38": {
+        "first": 456076716563000,
+        "reasons": [
+          "ordinary_control"
+        ]
+      },
+      "58": {
+        "first": 456080985282000,
+        "reasons": [
+          "missed_second_hit"
+        ]
+      },
+      "75": {
+        "first": 456084901076000,
+        "reasons": [
+          "ordinary_control"
+        ]
+      },
+      "104": {
+        "first": 456091438602000,
+        "reasons": [
+          "missed_second_hit"
+        ]
+      },
+      "112": {
+        "first": 456092497378000,
+        "reasons": [
+          "ordinary_control"
+        ]
+      },
+      "149": {
+        "first": 456100967591000,
+        "reasons": [
+          "ordinary_control"
+        ]
+      },
+      "181": {
+        "first": 456107874847000,
+        "reasons": [
+          "missed_second_hit"
+        ]
+      },
+      "186": {
+        "first": 456108647922000,
+        "reasons": [
+          "ordinary_control"
+        ]
+      },
+      "215": {
+        "first": 456114311535000,
+        "reasons": [
+          "missed_second_hit"
+        ]
+      },
+      "216": {
+        "first": 456114647655000,
+        "reasons": [
+          "missing_or_late"
+        ]
+      },
+      "218": {
+        "first": 456114698073000,
+        "reasons": [
+          "missing_or_late",
+          "measurement_retry"
+        ]
+      },
+      "224": {
+        "first": 456115319894000,
+        "reasons": [
+          "missing_or_late"
+        ]
+      },
+      "223": {
+        "first": 456115286282000,
+        "reasons": [
+          "missing_or_late",
+          "measurement_retry",
+          "ordinary_control"
+        ]
+      },
+      "228": {
+        "first": 456115908103000,
+        "reasons": [
+          "missing_or_late",
+          "measurement_retry"
+        ]
+      },
+      "234": {
+        "first": 456116849238000,
+        "reasons": [
+          "missing_or_late",
+          "measurement_retry"
+        ]
+      }
+    }
+  }
+}

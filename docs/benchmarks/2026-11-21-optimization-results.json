@@ -1,0 +1,807 @@
+{
+  "diagnostic_reference_area_ratio": {
+    "reference_rows": 3304,
+    "central_99_percent": [
+      0.3450865119454159,
+      1.6584971489966116
+    ]
+  },
+  "camera_trials": {
+    "machine": "Jetson",
+    "mode": "camera triggers and strobe only",
+    "feed": false,
+    "record_images": false,
+    "settings": "Candidate 3",
+    "rate_hz": 59.5,
+    "warmup": 30,
+    "frames": 1170,
+    "final_idle": true,
+    "source_statistics": {
+      "enabled": true,
+      "localizer": "single-green contour boxes with dual-green fallback",
+      "dual_green_fallbacks": 0,
+      "failure_counts": {},
+      "failure_examples": [],
+      "transport": "FastCap shared-memory latest-frame v1",
+      "background_samples": 15,
+      "sequence_drops": {
+        "CamL": 0,
+        "CamR": 0
+      },
+      "unmatched_frames": {
+        "CamL": 0,
+        "CamR": 0
+      },
+      "pairs_delivered": 1200,
+      "maximum_pair_skew_us": 1.0
+    },
+    "capture_events": {
+      "live_command_start": 1,
+      "warning": 1,
+      "controls_configured": 1,
+      "ready": 1,
+      "clock_sample": 22,
+      "synchronized": 1,
+      "progress": 42,
+      "signal": 1,
+      "error": 1,
+      "live_command_complete": 1
+    },
+    "stages": {
+      "fused": {
+        "pre_green_age_ms": {
+          "min": 20.157043,
+          "p50": 20.503732499999998,
+          "p95": 20.81119705,
+          "p99": 21.004254030000002,
+          "max": 23.887314
+        },
+        "green_ms": {
+          "min": 0.682069,
+          "p50": 0.718998,
+          "p95": 0.7739062,
+          "p99": 0.80729856,
+          "max": 0.833401
+        },
+        "frame_ready_age_ms": {
+          "min": 20.969803,
+          "p50": 21.33289,
+          "p95": 21.6617049,
+          "p99": 21.8614922,
+          "max": 24.783053
+        },
+        "first_successful_snapshot_start_age_ms": {
+          "min": 19.462978,
+          "p50": 19.7572475,
+          "p95": 20.0286881,
+          "p99": 20.091191770000002,
+          "max": 20.208197
+        },
+        "two_snapshot_read_ms": {
+          "min": 0.610226,
+          "p50": 0.677108,
+          "p95": 0.7267212,
+          "p99": 0.75656895,
+          "max": 0.862106
+        }
+      },
+      "opencv_lut": {
+        "pre_green_age_ms": {
+          "min": 20.168413,
+          "p50": 20.5129275,
+          "p95": 20.79017755,
+          "p99": 20.96712582,
+          "max": 21.595191
+        },
+        "green_ms": {
+          "min": 1.193763,
+          "p50": 1.2734455,
+          "p95": 1.4104691999999999,
+          "p99": 1.49114843,
+          "max": 1.61768
+        },
+        "frame_ready_age_ms": {
+          "min": 21.521285,
+          "p50": 21.8949745,
+          "p95": 22.20560665,
+          "p99": 22.42800613,
+          "max": 23.94253
+        },
+        "first_successful_snapshot_start_age_ms": {
+          "min": 19.471817,
+          "p50": 19.754628,
+          "p95": 20.02427415,
+          "p99": 20.052467489999998,
+          "max": 20.096936
+        },
+        "two_snapshot_read_ms": {
+          "min": 0.606162,
+          "p50": 0.672644,
+          "p95": 0.718926,
+          "p99": 0.7503036000000001,
+          "max": 0.81212
+        }
+      },
+      "current": {
+        "pre_green_age_ms": {
+          "min": 20.143383,
+          "p50": 20.5069355,
+          "p95": 20.799539000000003,
+          "p99": 20.88314892,
+          "max": 21.190462
+        },
+        "green_ms": {
+          "min": 2.577708,
+          "p50": 2.663823,
+          "p95": 2.81312515,
+          "p99": 2.9173337200000002,
+          "max": 3.129981
+        },
+        "frame_ready_age_ms": {
+          "min": 22.919756,
+          "p50": 23.2985065,
+          "p95": 23.5949449,
+          "p99": 23.80899378,
+          "max": 23.981808
+        },
+        "first_successful_snapshot_start_age_ms": {
+          "min": 19.464512,
+          "p50": 19.7489895,
+          "p95": 20.031077749999998,
+          "p99": 20.06448479,
+          "max": 20.133806
+        },
+        "two_snapshot_read_ms": {
+          "min": 0.608851,
+          "p50": 0.673188,
+          "p95": 0.7237083999999999,
+          "p99": 0.7502169900000001,
+          "max": 0.991869
+        }
+      }
+    }
+  },
+  "raw_green_conversion": {
+    "20261026T050213.812362Z-beans-90sps-vib28-gain60-3nozzles-test": {
+      "pixels_compared_per_variant": 95047680,
+      "frames": 240,
+      "stage_ms": {
+        "current": {
+          "min": 2.504012,
+          "p50": 2.697138,
+          "p95": 2.84604605,
+          "p99": 2.8896051199999997,
+          "max": 3.050333
+        },
+        "opencv_lut": {
+          "min": 1.158435,
+          "p50": 1.272151,
+          "p95": 1.4107214000000001,
+          "p99": 1.5128680499999994,
+          "max": 1.926427
+        },
+        "opencv_channels_lut": {
+          "min": 1.24471,
+          "p50": 1.37985,
+          "p95": 1.5789008500000001,
+          "p99": 1.64195013,
+          "max": 1.877145
+        },
+        "fused_loop": {
+          "min": 0.715061,
+          "p50": 0.7844880000000001,
+          "p95": 0.8574468,
+          "p99": 0.8816474799999999,
+          "max": 0.898812
+        }
+      },
+      "paired_saving_ms": {
+        "current": {
+          "min": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "opencv_lut": {
+          "min": 0.7885040000000001,
+          "p50": 1.4311639999999999,
+          "p95": 1.5689199999999996,
+          "p99": 1.6271043299999997,
+          "max": 1.8174320000000002
+        },
+        "opencv_channels_lut": {
+          "min": 1.0184630000000001,
+          "p50": 1.3251925,
+          "p95": 1.4746315499999998,
+          "p99": 1.51780671,
+          "max": 1.6607870000000002
+        },
+        "fused_loop": {
+          "min": 1.763734,
+          "p50": 1.9003619999999999,
+          "p95": 2.0603819999999997,
+          "p99": 2.10857348,
+          "max": 2.2279400000000003
+        }
+      }
+    },
+    "20261031T142353.136137Z-white-beans-5min-50sps-reverse-vib28-fps59p5-valves-off": {
+      "pixels_compared_per_variant": 95047680,
+      "frames": 240,
+      "stage_ms": {
+        "current": {
+          "min": 2.577743,
+          "p50": 2.7034425000000004,
+          "p95": 2.8416998,
+          "p99": 2.88629888,
+          "max": 2.931609
+        },
+        "opencv_lut": {
+          "min": 1.138626,
+          "p50": 1.275143,
+          "p95": 1.4139214,
+          "p99": 1.43290473,
+          "max": 1.490925
+        },
+        "opencv_channels_lut": {
+          "min": 1.243206,
+          "p50": 1.393354,
+          "p95": 1.5669824,
+          "p99": 1.59987623,
+          "max": 1.87769
+        },
+        "fused_loop": {
+          "min": 0.723063,
+          "p50": 0.795704,
+          "p95": 0.8719773999999999,
+          "p99": 0.8911966,
+          "max": 0.900315
+        }
+      },
+      "paired_saving_ms": {
+        "current": {
+          "min": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "opencv_lut": {
+          "min": 1.1919729999999997,
+          "p50": 1.4267154999999998,
+          "p95": 1.5772320000000002,
+          "p99": 1.6255140000000001,
+          "max": 1.6476350000000002
+        },
+        "opencv_channels_lut": {
+          "min": 0.8563769999999999,
+          "p50": 1.3139115000000001,
+          "p95": 1.4733906,
+          "p99": 1.4979762,
+          "max": 1.543855
+        },
+        "fused_loop": {
+          "min": 1.7721180000000003,
+          "p50": 1.900922,
+          "p95": 2.0442469500000002,
+          "p99": 2.12811175,
+          "max": 2.159201
+        }
+      }
+    }
+  },
+  "archives": {
+    "reference": {
+      "baseline": {
+        "recording": "20261026T050213.812362Z-beans-90sps-vib28-gain60-3nozzles-test",
+        "frames": 3601,
+        "confirmed": 1129,
+        "confirmed_with_pair": 1129,
+        "measured_by_first_decision_deadline": 1127,
+        "confirmed_timely": 1120,
+        "timely_with_observed_prediction_age_at_most_30ms": 1106,
+        "reference_compared": 1110,
+        "parity_differences": 0,
+        "reference_tracks_split": {},
+        "confirmed_tracks_merged": {},
+        "frames_backlogged_one_period": 0
+      },
+      "uniform_savings_additional_ready_numeric": {
+        "fused": [
+          1.966,
+          5,
+          1
+        ],
+        "opencv_lut": [
+          1.404,
+          3,
+          1
+        ],
+        "current": [
+          0.0,
+          0,
+          0
+        ]
+      },
+      "probe_baseline": {
+        "recording": "20261026T050213.812362Z-beans-90sps-vib28-gain60-3nozzles-test",
+        "frames": 3601,
+        "confirmed": 1129,
+        "confirmed_with_pair": 1129,
+        "measured_by_first_decision_deadline": 1127,
+        "confirmed_timely": 1120,
+        "timely_with_observed_prediction_age_at_most_30ms": 1108,
+        "reference_compared": 1110,
+        "parity_differences": 0,
+        "reference_tracks_split": {},
+        "confirmed_tracks_merged": {},
+        "frames_backlogged_one_period": 0
+      },
+      "probe_counters": {
+        "second_hit_attempts": 13,
+        "no_unique_left_candidate": 3,
+        "ordinary_detection_nearby": 3,
+        "nearby_track": 1,
+        "missing_right_attempts": 1,
+        "no_sensitive_right_candidate": 1
+      },
+      "second_search_p95_ms": 3.0211457999999998,
+      "second_candidates": 6,
+      "with_later_normal_hit": 5,
+      "without_later_normal_hit": 1,
+      "fresh_candidates": 5,
+      "candidate_tracks_baseline_missed_fresh": 3,
+      "corroborated_fresh_gains": 3,
+      "corroborated_fresh_gain_tracks": [
+        887,
+        1070,
+        1073
+      ],
+      "next_position_errors_over_5mm": 0,
+      "max_next_position_error_mm": 2.497316315577874,
+      "gate_set_disagreements": 0,
+      "last_crossing_difference_over_2ms": 1,
+      "matched_area_candidates": 0,
+      "within_reference_area_ratio_band": 0,
+      "right_candidates_on_unmeasured_tracks": []
+    },
+    "white": {
+      "baseline": {
+        "recording": "20261031T142353.136137Z-white-beans-5min-50sps-reverse-vib28-fps59p5-valves-off",
+        "frames": 17851,
+        "confirmed": 3331,
+        "confirmed_with_pair": 3328,
+        "measured_by_first_decision_deadline": 3324,
+        "confirmed_timely": 3298,
+        "timely_with_observed_prediction_age_at_most_30ms": 3284,
+        "reference_compared": 3230,
+        "parity_differences": 0,
+        "reference_tracks_split": {},
+        "confirmed_tracks_merged": {},
+        "frames_backlogged_one_period": 0
+      },
+      "uniform_savings_additional_ready_numeric": {
+        "fused": [
+          1.966,
+          9,
+          2
+        ],
+        "opencv_lut": [
+          1.404,
+          6,
+          0
+        ],
+        "current": [
+          0.0,
+          0,
+          0
+        ]
+      },
+      "probe_baseline": {
+        "recording": "20261031T142353.136137Z-white-beans-5min-50sps-reverse-vib28-fps59p5-valves-off",
+        "frames": 17851,
+        "confirmed": 3331,
+        "confirmed_with_pair": 3328,
+        "measured_by_first_decision_deadline": 3324,
+        "confirmed_timely": 3299,
+        "timely_with_observed_prediction_age_at_most_30ms": 3284,
+        "reference_compared": 3230,
+        "parity_differences": 0,
+        "reference_tracks_split": {},
+        "confirmed_tracks_merged": {},
+        "frames_backlogged_one_period": 0
+      },
+      "probe_counters": {
+        "second_hit_attempts": 82,
+        "right_support_missing_or_shared": 1,
+        "no_unique_left_candidate": 13,
+        "missing_right_attempts": 7,
+        "no_right_measurement_component": 4,
+        "ordinary_detection_nearby": 1,
+        "nearby_track": 2
+      },
+      "second_search_p95_ms": 2.62604495,
+      "second_candidates": 65,
+      "with_later_normal_hit": 53,
+      "without_later_normal_hit": 12,
+      "fresh_candidates": 62,
+      "candidate_tracks_baseline_missed_fresh": 23,
+      "corroborated_fresh_gains": 17,
+      "corroborated_fresh_gain_tracks": [
+        453,
+        687,
+        845,
+        932,
+        1060,
+        1430,
+        1483,
+        1783,
+        1910,
+        1956,
+        2143,
+        2239,
+        2267,
+        2611,
+        2808,
+        3087,
+        3184
+      ],
+      "next_position_errors_over_5mm": 12,
+      "max_next_position_error_mm": 81.78301857039985,
+      "gate_set_disagreements": 7,
+      "last_crossing_difference_over_2ms": 18,
+      "matched_area_candidates": 3,
+      "within_reference_area_ratio_band": 0,
+      "right_candidates_on_unmeasured_tracks": [
+        {
+          "track": 329,
+          "frame": 2084,
+          "left": 23.072240436009796,
+          "right": 1.760744968049557,
+          "area_ratio": 0.0763144339160704,
+          "disparity_px": 35.39286834825279
+        },
+        {
+          "track": 329,
+          "frame": 2085,
+          "left": 22.01577050029836,
+          "right": 2.1113409522079647,
+          "area_ratio": 0.09590129730773454,
+          "disparity_px": 45.30085989045155
+        }
+      ]
+    }
+  },
+  "driver_trial": {
+    "machine": "Jetson",
+    "mode": "camera triggers and strobe only",
+    "feed": false,
+    "record_images": false,
+    "settings": "Candidate 3",
+    "rate_hz": 59.5,
+    "warmup": 30,
+    "frames": 600,
+    "final_idle": true,
+    "source_statistics": {
+      "enabled": true,
+      "localizer": "single-green contour boxes with dual-green fallback",
+      "dual_green_fallbacks": 0,
+      "failure_counts": {},
+      "failure_examples": [],
+      "transport": "FastCap shared-memory latest-frame v1",
+      "caml_green_lookup": "numpy",
+      "background_samples": 15,
+      "sequence_drops": {
+        "CamL": 0,
+        "CamR": 0
+      },
+      "unmatched_frames": {
+        "CamL": 0,
+        "CamR": 0
+      },
+      "pairs_delivered": 630,
+      "maximum_pair_skew_us": 1.0
+    },
+    "capture_events": {
+      "live_command_start": 1,
+      "warning": 1,
+      "controls_configured": 1,
+      "ready": 1,
+      "clock_sample": 12,
+      "synchronized": 1,
+      "transport_probe": 170,
+      "progress": 22,
+      "signal": 1,
+      "error": 1,
+      "live_command_complete": 1
+    },
+    "stages": {
+      "current": {
+        "pre_green_age_ms": {
+          "min": 20.176393,
+          "p50": 20.525375,
+          "p95": 20.806435750000002,
+          "p99": 20.87670302,
+          "max": 21.204057
+        },
+        "green_ms": {
+          "min": 2.583083,
+          "p50": 2.6682535,
+          "p95": 2.7815226,
+          "p99": 2.87387024,
+          "max": 3.194109
+        },
+        "frame_ready_age_ms": {
+          "min": 22.887121,
+          "p50": 23.3004235,
+          "p95": 23.610516099999998,
+          "p99": 23.74876035,
+          "max": 25.69874
+        },
+        "first_successful_snapshot_start_age_ms": {
+          "min": 19.466277,
+          "p50": 19.764640999999997,
+          "p95": 20.0255039,
+          "p99": 20.08831356,
+          "max": 20.105825
+        },
+        "two_snapshot_read_ms": {
+          "min": 0.629331,
+          "p50": 0.6819234999999999,
+          "p95": 0.7253794,
+          "p99": 0.75439416,
+          "max": 1.002045
+        }
+      }
+    },
+    "native_transport": {
+      "CamR": {
+        "samples": 75,
+        "buffer_flags": [
+          8193
+        ],
+        "sensor_to_dq_ms": {
+          "min": 16.489966,
+          "p50": 16.509448,
+          "p95": 16.528228,
+          "p99": 16.5482192,
+          "max": 16.555449
+        },
+        "dq_to_published_ms": {
+          "min": 2.942966,
+          "p50": 3.021592,
+          "p95": 3.0572829,
+          "p99": 3.0900502000000003,
+          "max": 3.154556
+        }
+      },
+      "CamL": {
+        "samples": 75,
+        "buffer_flags": [
+          8193
+        ],
+        "sensor_to_dq_ms": {
+          "min": 16.491165,
+          "p50": 16.510688,
+          "p95": 16.5410646,
+          "p99": 16.770652520000002,
+          "max": 17.402762
+        },
+        "dq_to_published_ms": {
+          "min": 2.940757,
+          "p50": 2.985943,
+          "p95": 3.0631485,
+          "p99": 3.17827684,
+          "max": 3.226846
+        }
+      }
+    }
+  },
+  "publisher_copy_trial": {
+    "machine": "Jetson",
+    "mode": "camera triggers and strobe only",
+    "feed": false,
+    "record_images": false,
+    "settings": "Candidate 3",
+    "rate_hz": 59.5,
+    "warmup": 30,
+    "frames": 600,
+    "final_idle": true,
+    "source_statistics": {
+      "enabled": true,
+      "localizer": "single-green contour boxes with dual-green fallback",
+      "dual_green_fallbacks": 0,
+      "failure_counts": {},
+      "failure_examples": [],
+      "transport": "FastCap shared-memory latest-frame v1",
+      "caml_green_lookup": "numpy",
+      "background_samples": 15,
+      "sequence_drops": {
+        "CamL": 0,
+        "CamR": 0
+      },
+      "unmatched_frames": {
+        "CamL": 0,
+        "CamR": 0
+      },
+      "pairs_delivered": 630,
+      "maximum_pair_skew_us": 1.0
+    },
+    "capture_events": {
+      "live_command_start": 1,
+      "warning": 1,
+      "controls_configured": 1,
+      "ready": 1,
+      "clock_sample": 12,
+      "synchronized": 1,
+      "transport_probe": 327,
+      "progress": 22,
+      "signal": 1,
+      "error": 1,
+      "live_command_complete": 1
+    },
+    "stages": {
+      "current": {
+        "pre_green_age_ms": {
+          "min": 20.161646,
+          "p50": 20.5231235,
+          "p95": 23.228714949999997,
+          "p99": 23.54142521,
+          "max": 23.819737
+        },
+        "green_ms": {
+          "min": 2.565355,
+          "p50": 2.660813,
+          "p95": 2.80232585,
+          "p99": 2.90048944,
+          "max": 3.193597
+        },
+        "frame_ready_age_ms": {
+          "min": 22.913329,
+          "p50": 23.3137735,
+          "p95": 25.983319249999997,
+          "p99": 26.31220432,
+          "max": 26.744206
+        },
+        "first_successful_snapshot_start_age_ms": {
+          "min": 19.421689,
+          "p50": 19.7254955,
+          "p95": 19.98430405,
+          "p99": 20.02735193,
+          "max": 20.219347
+        },
+        "two_snapshot_read_ms": {
+          "min": 0.616243,
+          "p50": 0.6825475,
+          "p95": 0.7323848499999999,
+          "p99": 0.78225692,
+          "max": 1.074016
+        }
+      }
+    },
+    "native_transport": {
+      "CamL_neon_prefetch": {
+        "samples": 48,
+        "buffer_flags": [
+          8193
+        ],
+        "sensor_to_dq_ms": {
+          "min": 16.464594,
+          "p50": 16.5132465,
+          "p95": 16.5313333,
+          "p99": 16.539609300000002,
+          "max": 16.543703
+        },
+        "dq_to_published_ms": {
+          "min": 2.934005,
+          "p50": 2.9526455,
+          "p95": 2.96636245,
+          "p99": 2.9701308,
+          "max": 2.970582
+        }
+      },
+      "CamR_neon": {
+        "samples": 48,
+        "buffer_flags": [
+          8193
+        ],
+        "sensor_to_dq_ms": {
+          "min": 16.490779,
+          "p50": 16.505775999999997,
+          "p95": 16.52591345,
+          "p99": 16.529145,
+          "max": 16.531871
+        },
+        "dq_to_published_ms": {
+          "min": 2.931861,
+          "p50": 2.9470289999999997,
+          "p95": 2.9605132000000003,
+          "p99": 2.97405613,
+          "max": 2.983607
+        }
+      },
+      "CamL_memcpy": {
+        "samples": 49,
+        "buffer_flags": [
+          8193
+        ],
+        "sensor_to_dq_ms": {
+          "min": 16.49335,
+          "p50": 16.513719,
+          "p95": 16.523425,
+          "p99": 16.52554888,
+          "max": 16.52617
+        },
+        "dq_to_published_ms": {
+          "min": 2.943605,
+          "p50": 3.008503,
+          "p95": 3.0718848,
+          "p99": 3.1493741199999996,
+          "max": 3.192829
+        }
+      },
+      "CamR_neon_prefetch": {
+        "samples": 48,
+        "buffer_flags": [
+          8193
+        ],
+        "sensor_to_dq_ms": {
+          "min": 16.491883,
+          "p50": 16.5076395,
+          "p95": 16.53116375,
+          "p99": 16.53486537,
+          "max": 16.537511
+        },
+        "dq_to_published_ms": {
+          "min": 2.935605,
+          "p50": 2.9470935000000003,
+          "p95": 2.96546165,
+          "p99": 2.98250744,
+          "max": 2.984598
+        }
+      },
+      "CamL_neon": {
+        "samples": 48,
+        "buffer_flags": [
+          8193
+        ],
+        "sensor_to_dq_ms": {
+          "min": 16.500616,
+          "p50": 16.5113135,
+          "p95": 16.52842775,
+          "p99": 16.53352753,
+          "max": 16.53663
+        },
+        "dq_to_published_ms": {
+          "min": 2.932053,
+          "p50": 2.9535735,
+          "p95": 2.9685388,
+          "p99": 2.9804711100000003,
+          "max": 2.982486
+        }
+      },
+      "CamR_memcpy": {
+        "samples": 49,
+        "buffer_flags": [
+          8193
+        ],
+        "sensor_to_dq_ms": {
+          "min": 16.495356,
+          "p50": 16.506392,
+          "p95": 16.528116,
+          "p99": 16.53589388,
+          "max": 16.537415
+        },
+        "dq_to_published_ms": {
+          "min": 2.949782,
+          "p50": 3.010199,
+          "p95": 3.046296,
+          "p99": 3.08512068,
+          "max": 3.092217
+        }
+      }
+    }
+  },
+  "model_notes": "Delivery sensitivities hold processing and forecasts fixed. Second-hit corroboration uses a later ordinary observation within 2 mm, agreement on gate set and a last crossing forecast within 2 ms. These retrospective checks are experimental."
+}

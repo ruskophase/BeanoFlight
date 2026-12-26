@@ -1,0 +1,128 @@
+[
+  {
+    "job": "2f5f40e8-5220-5850-8370-a54e70a3847f",
+    "drain_event_sequence": 2478,
+    "status": "bracketed",
+    "frame_rate_hz": 59.5,
+    "source_interval_ms": 336.119,
+    "runner_frames_advanced": 1,
+    "inferred_skips": 19,
+    "right_sequence_skips_in_measurement_bracket": 19,
+    "measurement_bracket_frames": [
+      3552,
+      3565
+    ]
+  },
+  {
+    "job": "e05f1a5a-64e3-595a-a886-c875133c39bb",
+    "drain_event_sequence": 2503,
+    "status": "bracketed",
+    "frame_rate_hz": 59.5,
+    "source_interval_ms": 386.537,
+    "runner_frames_advanced": 5,
+    "inferred_skips": 18,
+    "right_sequence_skips_in_measurement_bracket": 18,
+    "measurement_bracket_frames": [
+      3541,
+      3550
+    ]
+  },
+  {
+    "job": "a54c8532-fb32-5974-9029-54f27070f4b0",
+    "drain_event_sequence": 2281,
+    "status": "bracketed",
+    "frame_rate_hz": 59.5,
+    "source_interval_ms": 537.791,
+    "runner_frames_advanced": 12,
+    "inferred_skips": 20,
+    "right_sequence_skips_in_measurement_bracket": 20,
+    "measurement_bracket_frames": [
+      3552,
+      3568
+    ]
+  },
+  {
+    "job": "e3f70593-f5c1-5f6a-bef6-ba560fc2997a",
+    "drain_event_sequence": 11363,
+    "status": "bracketed",
+    "frame_rate_hz": 59.5,
+    "source_interval_ms": 823.492,
+    "runner_frames_advanced": 40,
+    "inferred_skips": 9,
+    "right_sequence_skips_in_measurement_bracket": 9,
+    "measurement_bracket_frames": [
+      17781,
+      17825
+    ]
+  },
+  {
+    "job": "9872e662-5926-523e-b933-48fbc30c1a17",
+    "drain_event_sequence": 2172,
+    "status": "bracketed",
+    "frame_rate_hz": 59.5,
+    "source_interval_ms": 336.119,
+    "runner_frames_advanced": 12,
+    "inferred_skips": 8,
+    "right_sequence_skips_in_measurement_bracket": 8,
+    "measurement_bracket_frames": [
+      3550,
+      3566
+    ]
+  },
+  {
+    "job": "764e895a-3944-57cc-8b5c-b5e45af2de39",
+    "drain_event_sequence": 2493,
+    "status": "bracketed",
+    "frame_rate_hz": 59.5,
+    "source_interval_ms": 436.955,
+    "runner_frames_advanced": 16,
+    "inferred_skips": 10,
+    "right_sequence_skips_in_measurement_bracket": 10,
+    "measurement_bracket_frames": [
+      3536,
+      3557
+    ]
+  },
+  {
+    "job": "da1e20d1-c023-518c-8ad8-23db3a8db925",
+    "drain_event_sequence": 12104,
+    "status": "bracketed",
+    "frame_rate_hz": 59.5,
+    "source_interval_ms": 386.537,
+    "runner_frames_advanced": 10,
+    "inferred_skips": 13,
+    "right_sequence_skips_in_measurement_bracket": 13,
+    "measurement_bracket_frames": [
+      17826,
+      17840
+    ]
+  },
+  {
+    "job": "1691990d-9e21-505d-aab5-c29cba4c4b56",
+    "drain_event_sequence": 2234,
+    "status": "observations unavailable on one side"
+  },
+  {
+    "job": "ecda6911-4f28-5d09-89d9-8d064f9e58bf",
+    "drain_event_sequence": 2183,
+    "status": "bracketed",
+    "frame_rate_hz": 59.5,
+    "source_interval_ms": 168.06,
+    "runner_frames_advanced": 1,
+    "inferred_skips": 9
+  },
+  {
+    "job": "205c98d7-abfe-5096-9e4e-9ac33cfd9732",
+    "drain_event_sequence": 2306,
+    "status": "bracketed",
+    "frame_rate_hz": 59.5,
+    "source_interval_ms": 285.702,
+    "runner_frames_advanced": 1,
+    "inferred_skips": 16,
+    "right_sequence_skips_in_measurement_bracket": 16,
+    "measurement_bracket_frames": [
+      3566,
+      3571
+    ]
+  }
+]

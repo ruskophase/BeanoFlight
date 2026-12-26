@@ -1,0 +1,435 @@
+{
+  "1": {
+    "matched_first_frame": true,
+    "fresh_in_job": true,
+    "attempts": [
+      {
+        "t": 456062649954000,
+        "centre": [
+          811.6942446043165,
+          244.11870503597123
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 13.920305252075195,
+          "camr_lab_l_mean": 14.384930610656738,
+          "caml_area_mm2": 25.86398054429575,
+          "camr_area_mm2": 30.464048085747674
+        }
+      }
+    ],
+    "recovery": []
+  },
+  "38": {
+    "matched_first_frame": true,
+    "fresh_in_job": true,
+    "attempts": [
+      {
+        "t": 456076716563000,
+        "centre": [
+          819.2772117962467,
+          68.40321715817694
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 17.592002868652344,
+          "camr_lab_l_mean": 19.2318058013916,
+          "caml_area_mm2": 43.40550247889874,
+          "camr_area_mm2": 44.1374015660426
+        }
+      }
+    ],
+    "recovery": []
+  },
+  "58": {
+    "matched_first_frame": true,
+    "fresh_in_job": true,
+    "attempts": [
+      {
+        "t": 456080985282000,
+        "centre": [
+          783.4554794520548,
+          117.85958904109589
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 12.529619216918945,
+          "camr_lab_l_mean": 15.678033828735352,
+          "caml_area_mm2": 13.586193177731912,
+          "camr_area_mm2": 23.610375648066196
+        }
+      }
+    ],
+    "recovery": [
+      {
+        "timestamp_ns": 456081002088000,
+        "position": [
+          3.8070011269836765,
+          -15.751259934119037
+        ],
+        "crossing": 456081056738616,
+        "disparity_change_px": 8.487027789696274,
+        "area_ratio_to_first": 1.1592465753424657,
+        "centroid_difference_mm": 2.7260219047593557,
+        "gates": [
+          2,
+          3
+        ],
+        "slack_ms": 17.68669,
+        "age_ms": 28.963926
+      }
+    ]
+  },
+  "75": {
+    "matched_first_frame": true,
+    "fresh_in_job": true,
+    "attempts": [
+      {
+        "t": 456084901076000,
+        "centre": [
+          745.2818883340899,
+          66.81162051747617
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 15.889174461364746,
+          "camr_lab_l_mean": 16.184690475463867,
+          "caml_area_mm2": 51.255541805028166,
+          "camr_area_mm2": 54.950460849513
+        }
+      }
+    ],
+    "recovery": []
+  },
+  "104": {
+    "matched_first_frame": true,
+    "fresh_in_job": null,
+    "attempts": [
+      {
+        "t": 456091438602000,
+        "centre": [
+          747.328125,
+          114.83984375
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 11.027920722961426,
+          "camr_lab_l_mean": 17.708538055419922,
+          "caml_area_mm2": 11.909589408553218,
+          "camr_area_mm2": 3.170724067641152
+        }
+      }
+    ],
+    "recovery": [
+      {
+        "timestamp_ns": 456091455408000,
+        "position": [
+          1.6861197195808417,
+          -17.092317349749443
+        ],
+        "crossing": 456091513296825,
+        "disparity_change_px": 1.4249400405291897,
+        "area_ratio_to_first": 0.970703125,
+        "centroid_difference_mm": 1.6701733808353998,
+        "gates": [
+          3
+        ],
+        "slack_ms": 21.729496,
+        "age_ms": 28.159329
+      }
+    ]
+  },
+  "112": {
+    "matched_first_frame": true,
+    "fresh_in_job": true,
+    "attempts": [
+      {
+        "t": 456092497378000,
+        "centre": [
+          803.6271186440678,
+          148.27118644067798
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 18.9456844329834,
+          "camr_lab_l_mean": 20.108808517456055,
+          "caml_area_mm2": 28.823436881683065,
+          "camr_area_mm2": 29.13227188318179
+        }
+      }
+    ],
+    "recovery": []
+  },
+  "149": {
+    "matched_first_frame": true,
+    "fresh_in_job": true,
+    "attempts": [
+      {
+        "t": 456100967591000,
+        "centre": [
+          634.3080684596576,
+          241.62184189079053
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 19.40789794921875,
+          "camr_lab_l_mean": 18.423484802246094,
+          "caml_area_mm2": 28.52332039803754,
+          "camr_area_mm2": 28.391630923506423
+        }
+      }
+    ],
+    "recovery": []
+  },
+  "181": {
+    "matched_first_frame": true,
+    "fresh_in_job": true,
+    "attempts": [
+      {
+        "t": 456107874847000,
+        "centre": [
+          615.3496821071753,
+          66.06721162579473
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 20.07513999938965,
+          "camr_lab_l_mean": 17.906444549560547,
+          "caml_area_mm2": 25.609362268933424,
+          "camr_area_mm2": 22.79496210054021
+        }
+      }
+    ],
+    "recovery": [
+      {
+        "timestamp_ns": 456107891653000,
+        "position": [
+          -8.728527911926543,
+          -20.890442705630488
+        ],
+        "crossing": 456107952396197,
+        "disparity_change_px": 2.4050871815135877,
+        "area_ratio_to_first": 0.782016348773842,
+        "centroid_difference_mm": 2.226112357504886,
+        "gates": [],
+        "slack_ms": 24.476793,
+        "age_ms": 28.266404
+      }
+    ]
+  },
+  "186": {
+    "matched_first_frame": true,
+    "fresh_in_job": true,
+    "attempts": [
+      {
+        "t": 456108647922000,
+        "centre": [
+          817.3479318734793,
+          122.59610705596107
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 19.04928207397461,
+          "camr_lab_l_mean": 20.87899398803711,
+          "caml_area_mm2": 19.125816337406544,
+          "camr_area_mm2": 20.25527488976504
+        }
+      }
+    ],
+    "recovery": []
+  },
+  "215": {
+    "matched_first_frame": true,
+    "fresh_in_job": true,
+    "attempts": [
+      {
+        "t": 456114311535000,
+        "centre": [
+          741.4913294797688,
+          231.49132947976878
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 11.598116874694824,
+          "camr_lab_l_mean": 11.74936580657959,
+          "caml_area_mm2": 12.06796534693111,
+          "camr_area_mm2": 20.470750251053218
+        }
+      }
+    ],
+    "recovery": [
+      {
+        "timestamp_ns": 456114328341000,
+        "position": [
+          1.267229478512995,
+          -6.607698250692998
+        ],
+        "crossing": 456114376422104,
+        "disparity_change_px": 3.6647392885010714,
+        "area_ratio_to_first": 0.8728323699421965,
+        "centroid_difference_mm": 1.4271175535162541,
+        "gates": [
+          2,
+          3
+        ],
+        "slack_ms": 8.273358,
+        "age_ms": 31.807746
+      }
+    ]
+  },
+  "216": {
+    "matched_first_frame": true,
+    "fresh_in_job": false,
+    "attempts": [
+      {
+        "t": 456114647655000,
+        "centre": [
+          810.5,
+          222.30892857142857
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 17.03070640563965,
+          "camr_lab_l_mean": 16.932945251464844,
+          "caml_area_mm2": 26.0507843082878,
+          "camr_area_mm2": 27.857966110569446
+        }
+      }
+    ],
+    "recovery": []
+  },
+  "218": {
+    "matched_first_frame": true,
+    "fresh_in_job": false,
+    "attempts": [
+      {
+        "t": 456114698073000,
+        "centre": [
+          1320.0890290921836,
+          323.39992989835264
+        ],
+        "reason": "no_stereo_match",
+        "features": null
+      },
+      {
+        "t": 456114714879000,
+        "centre": [
+          1319.8187239117472,
+          283.031007751938
+        ],
+        "reason": "no_stereo_match",
+        "features": null
+      },
+      {
+        "t": 456114731685000,
+        "centre": [
+          1315.40171463564,
+          275.56582976117573
+        ],
+        "reason": "no_stereo_match",
+        "features": null
+      },
+      {
+        "t": 456114748491000,
+        "centre": [
+          1316.5961477739186,
+          284.5247868645406
+        ],
+        "reason": "no_stereo_match",
+        "features": null
+      },
+      {
+        "t": 456114765297000,
+        "centre": [
+          1321.9416520210896,
+          299.37644991212653
+        ],
+        "reason": "no_stereo_match",
+        "features": null
+      },
+      {
+        "t": 456114782103000,
+        "centre": [
+          1336.9460697920338,
+          325.84279168135356
+        ],
+        "reason": "no_stereo_match",
+        "features": null
+      },
+      {
+        "t": 456114798909000,
+        "centre": [
+          1350.484126984127,
+          355.45021645021643
+        ],
+        "reason": "no_stereo_match",
+        "features": null
+      }
+    ],
+    "recovery": []
+  },
+  "224": {
+    "matched_first_frame": true,
+    "fresh_in_job": false,
+    "attempts": [
+      {
+        "t": 456115319894000,
+        "centre": [
+          686.7542186353631,
+          65.65957446808511
+        ],
+        "reason": null,
+        "features": {
+          "caml_lab_l_mean": 19.618614196777344,
+          "camr_lab_l_mean": 18.44635581970215,
+          "caml_area_mm2": 31.706702353310217,
+          "camr_area_mm2": 31.705112155309994
+        }
+      }
+    ],
+    "recovery": []
+  },
+  "234": {
+    "matched_first_frame": true,
+    "fresh_in_job": false,
+    "attempts": [
+      {
+        "t": 456116849238000,
+        "centre": [
+          1334.6619289340101,
+          243.82741116751268
+        ],
+        "reason": "no_stereo_match",
+        "features": null
+      },
+      {
+        "t": 456116866044000,
+        "centre": [
+          1328.8166278166277,
+          210.34343434343435
+        ],
+        "reason": "no_stereo_match",
+        "features": null
+      },
+      {
+        "t": 456116882849000,
+        "centre": [
+          1317.081792026305,
+          172.67653103164818
+        ],
+        "reason": "no_stereo_match",
+        "features": null
+      },
+      {
+        "t": 456116899655000,
+        "centre": [
+          1292.118752348741,
+          143.206313416009
+        ],
+        "reason": "no_stereo_match",
+        "features": null
+      }
+    ],
+    "recovery": []
+  }
+}

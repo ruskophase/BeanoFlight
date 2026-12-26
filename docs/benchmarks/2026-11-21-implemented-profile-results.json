@@ -1,0 +1,340 @@
+{
+  "job": "b4cc380d-e1cf-59a9-9c8e-def48e50df6a",
+  "settings": "Candidate 3",
+  "recipe": "all_pass_through",
+  "measurement_profile": "stereo_provisional_v2",
+  "state": "completed",
+  "active_seconds": 60.009,
+  "elapsed_seconds": 67.515,
+  "stock_posting": false,
+  "raw_recording": false,
+  "controller_idle_after_job": true,
+  "selection_or_valve_events": 0,
+  "metrics": {
+    "beans_with_colour": 223,
+    "beans_with_timely_measurements": 223,
+    "beans_without_measurements": 1,
+    "failed_measurements": 5,
+    "finalized_beans": 224,
+    "frames_processed": 3701,
+    "last_frame_age_ms": 25.563,
+    "measurement_attempts": 230,
+    "measurement_opportunities": 230,
+    "measurement_processing_ms_total": 715.0728180000001,
+    "measurements": 223,
+    "measurements_before_deadline": 223,
+    "measurements_used_for_decisions": 0,
+    "opportunities_skipped_busy": 0,
+    "pending_measurements": 0,
+    "provisional_stereo_tracks": 4,
+    "provisional_with_later_observation": 3,
+    "shadow_confirmed_ready_on_time": 221,
+    "shadow_fresh_ready_on_time": 220,
+    "tracked_beans": 224
+  },
+  "camera": {
+    "background_samples": 15,
+    "caml_green_lookup": "opencv",
+    "dual_green_fallbacks": 4,
+    "enabled": true,
+    "failure_counts": {
+      "no_local_camr_component": 4
+    },
+    "failure_examples": [],
+    "localizer": "single-green contour boxes with dual-green fallback",
+    "maximum_pair_skew_us": 1.0,
+    "pairs_delivered": 3701,
+    "sequence_drops": {
+      "CamL": 12,
+      "CamR": 12
+    },
+    "transport": "FastCap shared-memory latest-frame v1",
+    "unmatched_frames": {
+      "CamL": 0,
+      "CamR": 0
+    }
+  },
+  "drain": [
+    {
+      "last_right_sequence": 3619,
+      "monotonic_ns": 457818089801488,
+      "phase": "feed_stop_requested",
+      "reader_frames": 3564,
+      "requested_monotonic_ns": 457818089104952
+    },
+    {
+      "acknowledged_monotonic_ns": 457818378360923,
+      "last_right_sequence": 3637,
+      "monotonic_ns": 457818392678540,
+      "phase": "feed_stop_acknowledged",
+      "reader_frames": 3582
+    },
+    {
+      "last_right_sequence": 3756,
+      "monotonic_ns": 457820392838416,
+      "phase": "completed",
+      "reader_frames": 3701,
+      "reader_frames_during_drain": 137,
+      "skipped_right_exposures": 0
+    }
+  ],
+  "summary": {
+    "frames": 3701,
+    "profile": "stereo_provisional_v2",
+    "provisional_stereo_tracks": 4,
+    "provisional_with_later_observation": 3,
+    "recovery_counts": {
+      "attempted": 5,
+      "no_unique_left_candidate": 1
+    },
+    "source_to_frame_ready_ms": {
+      "max": 102.8216323852539,
+      "min": 21.552932739257812,
+      "p50": 21.965177536010742,
+      "p95": 22.258136749267578,
+      "p99": 22.616043090820312
+    },
+    "source_to_tracking_complete_ms": {
+      "max": 105.59888458251953,
+      "min": 23.83499526977539,
+      "p50": 24.444013595581055,
+      "p95": 25.49997329711914,
+      "p99": 26.013872146606445
+    },
+    "unconfirmed_tracks": 4
+  },
+  "provisional_followups": {
+    "ordinary_observation": 3,
+    "track_ended": 1
+  },
+  "measurement_sequence_bracket": {
+    "frame_index": [
+      102,
+      3585
+    ],
+    "right_frame_index": [
+      158,
+      3641
+    ]
+  },
+  "right_exposures_missing_from_first_measured_frame_through_drain": 0,
+  "unmeasured_confirmed_tracks": [
+    {
+      "bean_sequence": 162,
+      "failures": {
+        "no_stereo_match": 2
+      }
+    }
+  ],
+  "provisional_evidence": [
+    {
+      "bean_sequence": 52,
+      "feature_evidence": "image_derived",
+      "feature_frame_index": 1042,
+      "feature_right_frame_index": 1098,
+      "feature_timestamp_ns": 457782372560000,
+      "features": {
+        "caml_area_mm2": 20.057087167827916,
+        "caml_lab_l_mean": 14.463889122009277,
+        "camr_area_mm2": 17.270223104568167,
+        "camr_lab_l_mean": 16.509862899780273
+      },
+      "frame_index": 1043,
+      "identity_status": "provisional",
+      "left_position_mm": [
+        4.996288416240457,
+        -18.007355048280385
+      ],
+      "method": "isolated_second_position_v1",
+      "motion_residual_mm": 2.4675986929200553,
+      "nominal_deadline_monotonic_ns": 457775761479033,
+      "ready_by_nominal_deadline": true,
+      "ready_monotonic_ns": 457775738849160,
+      "right_centroid_px": [
+        654.123936816525,
+        310.3402187120291
+      ],
+      "right_frame_index": 1099,
+      "right_to_left_area_ratio": 0.8610534002300219,
+      "timestamp_ns": 457782389366000,
+      "used_for_decision": false
+    },
+    {
+      "bean_sequence": 82,
+      "feature_evidence": "image_derived",
+      "feature_frame_index": 1549,
+      "feature_right_frame_index": 1605,
+      "feature_timestamp_ns": 457790893193000,
+      "features": {
+        "caml_area_mm2": 20.367530821066108,
+        "caml_lab_l_mean": 13.13849925994873,
+        "camr_area_mm2": 5.875437274653263,
+        "camr_lab_l_mean": 13.298412322998047
+      },
+      "frame_index": 1550,
+      "identity_status": "provisional",
+      "left_position_mm": [
+        8.612034518841806,
+        -20.313678801126596
+      ],
+      "method": "isolated_second_position_v1",
+      "motion_residual_mm": 2.709763773597993,
+      "nominal_deadline_monotonic_ns": 457784284342357,
+      "ready_by_nominal_deadline": true,
+      "ready_monotonic_ns": 457784259939326,
+      "right_centroid_px": [
+        634.6346153846154,
+        281.9038461538462
+      ],
+      "right_frame_index": 1606,
+      "right_to_left_area_ratio": 0.2884707688070027,
+      "timestamp_ns": 457790909999000,
+      "used_for_decision": false
+    },
+    {
+      "bean_sequence": 115,
+      "feature_evidence": "image_derived",
+      "feature_frame_index": 2054,
+      "feature_right_frame_index": 2110,
+      "feature_timestamp_ns": 457799380213000,
+      "features": {
+        "caml_area_mm2": 28.584924194157303,
+        "caml_lab_l_mean": 14.6102876663208,
+        "camr_area_mm2": 34.38502611141975,
+        "camr_lab_l_mean": 17.52564811706543
+      },
+      "frame_index": 2055,
+      "identity_status": "provisional",
+      "left_position_mm": [
+        6.439297312868143,
+        -5.7552494608974465
+      ],
+      "method": "isolated_second_position_v1",
+      "motion_residual_mm": 1.6174090597751973,
+      "nominal_deadline_monotonic_ns": 457792759416738,
+      "ready_by_nominal_deadline": true,
+      "ready_monotonic_ns": 457792748207157,
+      "right_centroid_px": [
+        637.468958930277,
+        474.84240687679085
+      ],
+      "right_frame_index": 2111,
+      "right_to_left_area_ratio": 1.2029077242908335,
+      "timestamp_ns": 457799397019000,
+      "used_for_decision": false
+    },
+    {
+      "bean_sequence": 118,
+      "feature_evidence": "image_derived",
+      "feature_frame_index": 2075,
+      "feature_right_frame_index": 2131,
+      "feature_timestamp_ns": 457799733138000,
+      "features": {
+        "caml_area_mm2": 16.57479730100374,
+        "caml_lab_l_mean": 16.393795013427734,
+        "camr_area_mm2": 16.493751848125786,
+        "camr_lab_l_mean": 17.10284996032715
+      },
+      "frame_index": 2076,
+      "identity_status": "provisional",
+      "left_position_mm": [
+        -8.98416465488705,
+        -6.682227581595367
+      ],
+      "method": "isolated_second_position_v1",
+      "motion_residual_mm": 1.7723502138836,
+      "nominal_deadline_monotonic_ns": 457793112942879,
+      "ready_by_nominal_deadline": true,
+      "ready_monotonic_ns": 457793100120835,
+      "right_centroid_px": [
+        840.1010452961673,
+        461.08013937282226
+      ],
+      "right_frame_index": 2132,
+      "right_to_left_area_ratio": 0.9951103201199905,
+      "timestamp_ns": 457799749944000,
+      "used_for_decision": false
+    }
+  ],
+  "provisional_followup_events": [
+    {
+      "association_verified": false,
+      "bean_sequence": 52,
+      "frame_index": 1044,
+      "motion_residual_mm": 0.8620458689998861,
+      "status": "ordinary_observation",
+      "timestamp_ns": 457782406172000
+    },
+    {
+      "association_verified": false,
+      "bean_sequence": 82,
+      "status": "track_ended",
+      "timestamp_ns": 457790943611000
+    },
+    {
+      "association_verified": false,
+      "bean_sequence": 115,
+      "frame_index": 2056,
+      "motion_residual_mm": 0.45472080804650183,
+      "status": "ordinary_observation",
+      "timestamp_ns": 457799413825000
+    },
+    {
+      "association_verified": false,
+      "bean_sequence": 118,
+      "frame_index": 2077,
+      "motion_residual_mm": 0.09442171300870597,
+      "status": "ordinary_observation",
+      "timestamp_ns": 457799766750000
+    }
+  ],
+  "exception_window_replay": {
+    "windows": 16,
+    "pairs": 120,
+    "lookup": "opencv",
+    "recovered": [
+      "58",
+      "104",
+      "181",
+      "215"
+    ],
+    "track_104": {
+      "method": "isolated_second_position_v1",
+      "bean_sequence": 1,
+      "identity_status": "provisional",
+      "feature_evidence": "image_derived",
+      "feature_frame_index": 33,
+      "feature_timestamp_ns": 456091438602000,
+      "feature_right_frame_index": 1911,
+      "features": {
+        "caml_lab_l_mean": 11.027920722961426,
+        "camr_lab_l_mean": 17.708538055419922,
+        "caml_area_mm2": 11.909589408553218,
+        "camr_area_mm2": 3.170724067641152
+      },
+      "right_to_left_area_ratio": 0.26623286150939884,
+      "frame_index": 34,
+      "right_frame_index": 1912,
+      "timestamp_ns": 456091455408000,
+      "left_position_mm": [
+        1.6861197195808417,
+        -17.092317349749443
+      ],
+      "right_centroid_px": [
+        721.9462365591398,
+        318.61290322580646
+      ],
+      "motion_residual_mm": 1.6701733808353998,
+      "ready_monotonic_ns": 457610023984654,
+      "nominal_deadline_monotonic_ns": 457610071700630,
+      "ready_by_nominal_deadline": true,
+      "used_for_decision": false
+    },
+    "followups": [
+      "ordinary_observation",
+      "track_ended",
+      "ordinary_observation",
+      "ordinary_observation"
+    ]
+  }
+}

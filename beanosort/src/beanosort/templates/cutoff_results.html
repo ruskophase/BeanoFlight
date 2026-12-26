@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block content %}
+<p><a href="/jobs/{{ job.operation_id }}">Back to sorting job</a></p><h1>{{ title }} · valves-off preview</h1>
+<p><strong>{{ 'Lightness' if cutoff.feature == 'lab_l' else 'Projected area' }} {{ '<' if cutoff.relation == 'below' else '>' }} {{ cutoff.value }} {{ cutoff.unit }}</strong> · {{ job.state }} · received through journal event {{ job.cursor }}</p>
+<section class="card"><h2>Finalized tracks</h2><p>{{ counts.finalized }} finalized · {{ counts.matched }} matched the cutoff using the final per-track feature · {{ counts.missing }} missing the feature.</p>
+<h2>What was available in time?</h2><p>{{ counts.timely }} had a usable measurement by its nominal valve deadline. <strong>{{ counts.timely_matched }}</strong> matched on the first such sample. {{ counts.finalized-counts.timely }} had no usable sample in time.</p>
+<p>Of the {{ counts.matched }} final matches, {{ counts.matched_both }} also matched on the first usable sample in time.</p>
+<p>Later samples can change the final aggregate. The configured route is All Pass-through. These counts measure feature availability; nozzle eligibility and physical capture were not tested.{% if job.request.source != 'live' %} Timing comes from replay.{% endif %}</p>
+<a class="button secondary" href="/jobs/{{ job.operation_id }}/cutoff-results">Refresh counts</a></section>{% endblock %}

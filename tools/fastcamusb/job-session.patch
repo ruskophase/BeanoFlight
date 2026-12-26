@@ -1,0 +1,12 @@
+--- remote_server.py
++++ remote_server.py
+@@ -8,7 +8,8 @@
+ import threading
+ from urllib.parse import urlsplit
+ 
+-from controller import CameraController, ControlError
++from controller import ControlError
++from job_camera import JobCameraController as CameraController
+ from capture_core import ROOT
+ 
+ 
