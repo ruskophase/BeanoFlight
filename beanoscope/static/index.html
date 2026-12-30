@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#172820" />
+    <title>BeanoScope · Optical bench</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/scope.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="#dashboard"><span class="mark" aria-hidden="true">▥</span> BeanoScope</a
+      ><span class="topsub">Optical measurement bench</span><span id="source" class="badge">Connecting</span>
+      <fieldset id="sourceMode" hidden>
+        <legend class="sr-only">Acquisition mode</legend>
+        <label><input type="radio" name="mode" value="simulation" id="simulationMode"> Simulation</label>
+        <label><input type="radio" name="mode" value="live" id="liveMode"> Live</label>
+      </fieldset>
+    </header>
+    <div class="layout">
+      <aside>
+        <nav id="nav" aria-label="Instrument"></nav>
+        <div class="sidefoot"><i></i> <span id="interfaceType">Read-only hardware interface</span></div>
+      </aside>
+      <main>
+        <div class="heading">
+          <div>
+            <h1 id="title">Dashboard</h1>
+            <p id="subtitle"></p>
+          </div>
+          <button id="snapshot" class="primary">Capture Reference</button>
+        </div>
+        <p id="sessionStatus" hidden><span id="sessionText"></span> <a id="sessionController" target="_blank" rel="noopener">Waveform Controller</a></p>
+        <div id="notice" role="status" aria-live="polite"></div>
+        <div id="view"></div>
+      </main>
+    </div>
+    <dialog id="cameraDialog" aria-labelledby="cameraTitle">
+      <form id="cameraForm">
+        <h2 id="cameraTitle">Start live cameras</h2>
+        <p>Click <strong>Start triggers</strong> in the <a id="waveformLink" target="_blank" rel="noopener">Waveform Controller</a>. You can switch illumination on or off there while viewing both heatmaps.</p>
+        <label>Camera session (seconds) <input id="cameraDuration" type="number" required min="3" max="600" step="1" value="60"></label>
+        <label class="check"><input id="isolation" type="checkbox" required> The feeder and valves are physically isolated.</label>
+        <p id="cameraError" role="status"></p>
+        <div class="actions">
+          <button type="button" id="cancelCamera">Cancel</button>
+          <button class="primary" id="startCamera" type="submit">Start live cameras</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="modal">
+      <form method="dialog">
+        <h2 id="modalTitle"></h2>
+        <div id="modalBody"></div>
+        <div class="actions">
+          <button value="cancel" formnovalidate>Cancel</button
+          ><button class="primary" id="modalSave" value="default">Save</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+[Unit]
+Description=BeanoScope optical measurement WebGUI
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Beano/BeanoFlight/beanoscope
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=BEANOSCOPE_BIND=10.203.77.198
+ExecStart=%h/Beano/BeanoFlight/beanoscope/run.sh --web-cameras --bind ${BEANOSCOPE_BIND} --port 8094
+Nice=10
+KillMode=mixed
+TimeoutStopSec=25
+
+[Install]
+WantedBy=default.target

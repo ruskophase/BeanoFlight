@@ -1,0 +1,13 @@
+{
+  "source": "white",
+  "numerical_evidence_identical": true,
+  "frames": 3570,
+  "confirmed_beans": 815,
+  "measurements": 1623,
+  "pipeline_ready": 795,
+  "before_retained_tracks_at_end": 821,
+  "after_retained_tracks_at_end": 0,
+  "after_peak_retained_tracks": 7,
+  "evidence_sha256": "37b797ee44580efcb9cb91785594506fb80db93e11da63dadbb15c094da4b575",
+  "live_deadline_validation": false
+}

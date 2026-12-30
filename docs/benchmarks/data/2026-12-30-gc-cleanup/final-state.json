@@ -1,0 +1,15 @@
+{
+  "job_id": "d24af595-a01b-4547-ab2e-0c73424886b7",
+  "outputs_enabled": {
+    "triggers": false,
+    "strobe": false,
+    "conveyor": false,
+    "vibration_motor": false,
+    "speaker": false
+  },
+  "valve_sorting_enabled": false,
+  "any_valve_on": false,
+  "operator_lease_active": false,
+  "machine_config_sha256": "b8094d2ca17e6857f3195eed13d11ea7e22feeba4bf8dd802d0e67e7b5ca8d0f",
+  "active_jobs": 0
+}

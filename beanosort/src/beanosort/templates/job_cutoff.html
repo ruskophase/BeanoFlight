@@ -1,0 +1,13 @@
+<fieldset data-job-cutoff hidden disabled>
+<legend>Job cutoff</legend>
+<label><span data-cutoff-label>Cutoff</span>
+<input type="number" min="0" step="any" name="cutoff_value" value="{{ selected.cutoff_value|default('') }}" required></label>
+<input type="hidden" name="cutoff_profile_id">
+<p data-cutoff-mode></p>
+<p data-cutoff-summary role="status"></p>
+<div data-cutoff-chart class="cutoff-chart" hidden></div>
+<p data-cutoff-axis class="cutoff-axis"></p>
+<div data-cutoff-photos class="cutoff-photos"></div>
+<a data-cutoff-evidence target="_blank" rel="noopener" hidden>Open source population charts and photographs ↗</a>
+</fieldset>
+<script src="/static/job_cutoff.js" defer></script>

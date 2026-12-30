@@ -1,0 +1,157 @@
+{
+  "machine_id": "1a7d34c8-08f5-4fdb-a52a-2a8d242d0e16",
+  "recipe": "all_pass_through",
+  "source": "live",
+  "image_mode": "none",
+  "duration_seconds": 480,
+  "profile_measurements": true,
+  "measurement_profile": "stereo_pipeline_v2",
+  "measurement_valve_lead_ms": 5,
+  "measurement_workers": 2,
+  "measurement_worker_backend": "process",
+  "mock_inference": true,
+  "diagnostic_clips": true,
+  "detection_threshold": 18,
+  "tracking_continuity": true,
+  "camr_fallback_threshold": 10,
+  "runtime_gc_freeze": true,
+  "speaker_settings": {
+    "method": "speaker-peak-v2",
+    "frequency_hz": 37.0,
+    "duty_percent": 6.0,
+    "interval_s": 5.0
+  },
+  "settings": {
+    "air_pressure": {
+      "source": "Operator specified; manually regulated",
+      "unit": "PSI",
+      "value": 30
+    },
+    "calibration": {
+      "bundle_id": "beano-e574cbe4787c",
+      "bundle_manifest_sha256": "955eb5e3a1f91f83450194f04c556823a5655a4a008e7f4f01308f0a4f13c420",
+      "homography_sha256": "674b2aeb5d4a20b6fa65bcc4ab61a0cdf9d43620bc68e42a48c93e8c2abc1262"
+    },
+    "cameras": {
+      "frame_rate_hz": 60.0,
+      "strobe_lag_us": 16,
+      "strobe_lead_us": 20,
+      "trigger_low_us": 50
+    },
+    "controller_board": "esp32-s3-rev-b",
+    "controller_mapping_note": "CH3/CH4 drive alternate halves of each speaker cycle. FORWARD conveys toward the tray.",
+    "conveyor": {
+      "acceleration_steps_per_second_squared": 10,
+      "direction": "forward",
+      "legacy_s2_direction": "reverse",
+      "lidar_control_policy": "pi-zero-hold-v1",
+      "lidar_settings": {
+        "enabled": true,
+        "ki": 1.0,
+        "kp": 5.0,
+        "threshold_mm": 85
+      },
+      "speed_steps_per_second": 60
+    },
+    "derived_from": "Candidate 10 · Peak RMS at fixed speaker drive",
+    "derived_from_settings_sha256": "df127502f570edeac7b780d992f890806a7b2b13ac97b5f1a43330d5f7035895",
+    "duration_seconds": 600,
+    "name": "Candidate 11 · 60 Hz / seven valves",
+    "reference_run_note": "Feed and valve pulse settings inherited from Candidate 10; optical calibration and measured seven-valve alignment updated on 2026-12-28.",
+    "saved_date": "2026-12-28",
+    "schema": "beano-sorting-settings/v1",
+    "selection_policy": {
+      "calibration_pack": "Camera_Tuner/beano-e574cbe4787c/final-product-2026-12-27_12-46-22",
+      "calibration_validation_status": "Inherited white-bean thresholds have not been revalidated with the new colour calibration; the selected machine-job recipe controls selection.",
+      "clock_mapping": "Tegra hardware counter to host monotonic; refreshed once per second with measured source/host rate; immutable mapping per submitted plan",
+      "clock_mapping_maximum_jump_ms": 1,
+      "clock_sample_maximum_age_ms": 3000,
+      "colour_per_camera": {
+        "hsv_saturation_mean_max_inclusive": 0.2,
+        "lab_chroma_mean_max_inclusive": 5.5,
+        "lab_l_mean_min_inclusive": 19
+      },
+      "live_evidence": "First valid complete calibrated stereo frame must pass all three colour thresholds in both cameras. No physical size or volume calculation/filter. A confirmed track and timely nozzle prediction are separately required. A failing first valid sample excludes the track.",
+      "maximum_frame_age_before_measurement_ms": 35,
+      "maximum_measurements_in_flight": 1,
+      "measurement_scheduling": "One in-flight background stereo measurement; no queue; immutable RAW frame retained until completion; tracking and ready actuation commands take priority.",
+      "minimum_actuator_notice_ms": 4,
+      "neighbour_rule": "Withhold if another predicted track has >=0.05 probability at a selected nozzle and crosses within its firing window plus 10ms either side",
+      "nozzle_channels": [
+        -3,
+        -2,
+        -1,
+        0,
+        1,
+        2,
+        3
+      ],
+      "purity_target": 0.995,
+      "purity_verified": false,
+      "requested_crop_size_px": 192,
+      "required_stereo_observations": 1,
+      "script_sha256": {
+        "run_sorting_trial.py": "9d5241b80da9845eb1812301b44f6eef939aed1034545db7ed0fd15ffef546f0",
+        "white_rule.py": "5046fd23cca4c37ab7ea641f189a94e813ad4ebcfaf12630177585505290dd6b"
+      },
+      "size_filter_enabled": false,
+      "version": "exploratory-white-L19-C5p5-S020-colour-only-first-stereo-v4",
+      "volume_calculation_enabled": false
+    },
+    "status": "New optical calibration and seven-valve map activated. Live sorting validation pending.",
+    "valves": {
+      "gpio_by_output": {
+        "+V1": 3,
+        "+V2": 2,
+        "+V3": 1,
+        "-V1": 5,
+        "-V2": 6,
+        "-V3": 7,
+        "V0": 4
+      },
+      "lag_ms": 0,
+      "lead_ms": 4,
+      "nozzle_map": "pinkplane-align/nozzle-map_20261228T134859.070831Z_down-60mm_depth-0mm_wired.json",
+      "nozzle_map_sha256": "358aadd46c4bc7ec17ede82be85c989e9a2f60aa517ecc836a60a2fefc86b910",
+      "nozzle_map_updated_utc": "2026-12-28T14:03:22.681713+00:00",
+      "previous_nozzle_map": "pinkplane-align/nozzle-map_20261106T122534.718267Z_down-30mm_depth-15mm_wired.json",
+      "pulse_duration_ms": 4,
+      "wiring_id": "caml-right-to-left-v1-v7-20261226"
+    },
+    "vibration_speaker": {
+      "duty_percent": 8.0,
+      "frequency_hz": 37.0,
+      "interval_s": 5.0,
+      "method": "speaker-peak-v2"
+    }
+  },
+  "settings_sha256": "d4c59b2ea5f6ca36b04154f747bf1d0c6c0e2e45a9e4816601b1bcc245be9f3f",
+  "configuration": {
+    "calibration": {
+      "CamL/artifacts/CamL-imx296-v1/dark_std.npy": "2cbf3bedfda2ff31fdea51dd79f9a354f37eb4bb85d24a32f5d93b9fc4790ee8",
+      "CamL/artifacts/CamL-imx296-v1/defect_map.npy": "6c95dbdf64e2fea3595ed842485975bce37fa83b7e01cf25e4d62955b5e8932b",
+      "CamL/artifacts/CamL-imx296-v1/flat_gain.npy": "2d4aa4652355b939e38bd72af6cc3526e8fd2802b5b8980c6e647f05fbdc9119",
+      "CamL/artifacts/CamL-imx296-v1/master_dark.npy": "34093f13e6f9c9f620e24b2fbc3608b98b80618251319ece74a9a317d40d135a",
+      "CamL/profile.json": "329c08538f8644ddf1c053eb2e99ea0a9c080d69c82bf22ff9e4aa0e3925ab65",
+      "CamR/artifacts/CamR-imx296-v1/dark_std.npy": "2308cb3d4dd21a6b668c66d77fe7caaa72cf6314bab4367126b3ff8c593359ff",
+      "CamR/artifacts/CamR-imx296-v1/defect_map.npy": "02956ddd2e8cc836c52dc02981cddf37e6338d02240e6d68ebdc607bcc3c442a",
+      "CamR/artifacts/CamR-imx296-v1/flat_gain.npy": "f725bc27739b01f70dc4da3de807f50f350bb46bd6d8f419c9e5b1c88e5b4e2f",
+      "CamR/artifacts/CamR-imx296-v1/master_dark.npy": "fa7c78aa8414654a9ebd437a79101a61eb174b3e857d39c304a9e743b38b3363",
+      "CamR/profile.json": "f041b6b59f2f1941c43ce0cb36675346b7fcdc5699337deb4228de3a199cdee8",
+      "INTEGRATION.md": "550128c394dda02eb2bc31b074f3cfe02aca5b7e8302f4efd58244c36df2adbd",
+      "bundle.json": "955eb5e3a1f91f83450194f04c556823a5655a4a008e7f4f01308f0a4f13c420",
+      "colour/house-reference.json": "ffa40a4921db366b18af3f7c7b697262bf3f292eb620ecfd9f649af00e54eacd",
+      "consumer-contract.json": "2925aa926ffe1a01053fc9c85780b04a3367e2b9e6d6c43f0f462513e93b3124",
+      "geometry/homography.json": "674b2aeb5d4a20b6fa65bcc4ab61a0cdf9d43620bc68e42a48c93e8c2abc1262",
+      "session.json": "bd696d4e6c9f9231f03aeb944013aeb5b8c9612d03c63db37271aff16fd1737c",
+      "targets/inkjet-kit.json": "1f5f72617b08e2b6796728ac41511abdb869672ddc6ed062bcf29780658153f3",
+      "witness/CamL-baseline.json": "71e071300863f7428dbf78b5dd72d0cf2905fcbb21112ebfb79dcb0fce4d4150",
+      "witness/CamL-regions.json": "77b44e78e293eefc9e2cf2df89fe98b71d0b604b859c8a142787f82ab9e2bbff",
+      "witness/CamR-baseline.json": "c6697c9b71a026679ff90d4142125928ea96f9df4d138238521f0451810e03d4",
+      "witness/CamR-regions.json": "b1515615d858b771d471ce84a977b591bf5085e8e6f64e4fd6fe26a20c845182"
+    },
+    "id": "eb4167f7de1fd46563f4183839a3c6d2aed7e0478f309b82c91c2487bc67e482",
+    "nozzle_map_sha256": "358aadd46c4bc7ec17ede82be85c989e9a2f60aa517ecc836a60a2fefc86b910"
+  },
+  "purpose": "Eight-minute validation after live-frame metadata and finished-track cleanup. Same 6% duty, 60Hz, two numerical workers, mock ResNet18, 5ms diagnostic lead plus 4ms command notice, All Pass-through and existing GC policy. Valves disabled; no continuous image recording."
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Speaker feeder · Beano</title>
+<link rel="stylesheet" href="/static/speaker.css">
+<script src="/static/speaker.js?v=3" defer></script>
+</head>
+<body data-api="/sorter-controls/api/speaker" data-connection="{{ connection.id }}" data-csrf="{{ csrf }}">
+<main>
+<nav><a href="/sorter-controls">← Sorter Controls</a></nav>
+<h1>Speaker feeder</h1>
+<p>Run the tray on its own. This page controls the physical speaker.</p>
+<section>
+<h2>Station control</h2>
+<p id="connection" role="status">Checking station…</p>
+<label>Operator <input id="operator" value="{{ user.username }}" readonly maxlength="64" required></label>
+<div class="actions"><button id="acquire" disabled>Take feeder control</button><button id="release" disabled>Release safely</button></div>
+</section>
+<section>
+<h2>Speaker settings</h2>
+<form id="settings">
+<fieldset id="fields" disabled>
+<div class="grid">
+<label>Search starting frequency (Hz)<input name="frequency_hz" type="number" min="30" max="50" step="0.1" required></label>
+<label>Fixed drive (%)<input name="duty_percent" type="number" min="4" max="10" step="0.01" required></label>
+<label>Update interval (s)<input name="interval_s" type="number" min="1" max="10" step="0.1" required></label>
+</div>
+<p class="control-message">Apply settings starts the search at the entered frequency and drive. Each update tests a 0.1 Hz step within 30–50 Hz and follows the direction of increasing tray RMS.</p>
+<p>Drive is the energized fraction of each half-cycle.</p>
+<button type="submit" id="apply">Apply settings</button>
+</fieldset></form>
+<p id="saved"></p>
+</section>
+<section>
+<h2>Feeder trial</h2>
+<label>Duration (s) <input id="duration" type="number" value="90" min="0" max="3600" step="1" required></label>
+<p>Enter 0 for manual stop. Keep this page open while running.</p>
+<div class="actions"><button id="start" disabled>Start trial</button><button id="stop" class="stop" disabled>Stop feeder</button></div>
+<div id="message" role="alert"></div>
+<dl><dt>Controller report</dt><dd id="status">—</dd><dt>Commanded drive</dt><dd id="drive">—</dd><dt>Last measured tray RMS</dt><dd id="rms">—</dd><dt>Report received</dt><dd id="stamp">—</dd></dl>
+</section>
+<section><h2>Trial history</h2>
+<label>Trial <select id="history"><option value="">Choose a trial</option></select></label>
+<p id="summary"></p><p id="journal" role="status"></p>
+<div id="details" hidden>
+<details><summary>Measurement history</summary><div class="scroll"><table><thead><tr><th>Device time (s)</th><th>Report</th><th>Measured at (Hz / %)</th><th>Tray RMS (g)</th></tr></thead><tbody id="samples"></tbody></table></div></details>
+<h3>Operator observations</h3><ul id="notes"></ul>
+<label>Bean movement or other observations<textarea id="note" maxlength="1000"></textarea></label><button id="save-note" disabled>Record observation</button>
+</div>
+</section>
+</main></body></html>

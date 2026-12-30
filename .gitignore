@@ -6,3 +6,17 @@ __pycache__/
 .coverage
 build/
 dist/
+artifacts/
+.venv-model/
+.venv-yolo-benchmark/
+*.db
+*.db-shm
+*.db-wal
+*.registry.lock
+firmware/*/sdkconfig
+
+/var/machine-jobs/
+/var/machine-jobs-validation/
+/var/*.log
+/var/qa/
+/var/diagnostics/

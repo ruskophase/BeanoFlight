@@ -1,0 +1,192 @@
+{
+  "schema": "beano-nozzle-commissioning/v1",
+  "verified_utc": "2026-12-28T13:51:55.928399+00:00",
+  "calibration_pack": "/home/doceave/Beano/Camera_Tuner/beano-e574cbe4787c/final-product-2026-12-27_12-46-22",
+  "bundle_manifest_sha256": "955eb5e3a1f91f83450194f04c556823a5655a4a008e7f4f01308f0a4f13c420",
+  "homography_sha256": "674b2aeb5d4a20b6fa65bcc4ab61a0cdf9d43620bc68e42a48c93e8c2abc1262",
+  "raw_map": "/home/doceave/Beano/pinkplane-align/nozzle-map_20261228T134859.070831Z_down-60mm_depth-0mm.json",
+  "raw_map_sha256": "ab994a232d59e2c6da88f434a34335ebe469e6abfe93e85f9402d7838e51b2fe",
+  "wired_map": "/home/doceave/Beano/pinkplane-align/nozzle-map_20261228T134859.070831Z_down-60mm_depth-0mm_wired.json",
+  "wired_map_sha256": "358aadd46c4bc7ec17ede82be85c989e9a2f60aa517ecc836a60a2fefc86b910",
+  "tool": {
+    "expected_count": 7,
+    "frame_count": 20,
+    "tool_depth_mm": 0.0,
+    "vertical_offset_mm": 60.0,
+    "hole_diameter_mm": 3.0,
+    "hole_pitch_mm": 9.16,
+    "diameter_tolerance_fraction": 0.35,
+    "max_motion_mm": 0.5,
+    "max_row_residual_mm": 0.75
+  },
+  "capture": {
+    "accepted_frames": 20,
+    "rejected_frames": 0
+  },
+  "quality": {
+    "max_temporal_std_mm": 0.019980455810536746,
+    "mean_horizontal_pitch_mm": 5.10912088652233,
+    "nozzle_row_y_range_mm": 0.12252900863563809,
+    "centre_nozzle_below_fov_mm": 56.63608594006087,
+    "note": "Temporal scatter measures repeatability; excludes fixture, offset and calibration systematic errors. CamL measurements only."
+  },
+  "checks": {
+    "production_nozzle_loader_passed": true,
+    "seven_channel_validator_passed": true,
+    "source_measurements_unchanged": true,
+    "firmware_mask_mapping_matches_wiring_record": true,
+    "old_calibration_rejected": true
+  },
+  "channels_caml_left_to_right": [
+    {
+      "nozzle_id": 1,
+      "gate": -3,
+      "label": "-V3",
+      "physical_valve": "V7",
+      "terminal": "J8",
+      "gpio": 7,
+      "mask_bit": 6,
+      "nozzle_map_channel": 7,
+      "x_tracking_mm": -15.1625196948846,
+      "y_tracking_mm": 98.0338847537948,
+      "left_boundary_mm": -17.710570813827445,
+      "right_boundary_mm": -12.614468575941755
+    },
+    {
+      "nozzle_id": 2,
+      "gate": -2,
+      "label": "-V2",
+      "physical_valve": "V6",
+      "terminal": "J7",
+      "gpio": 6,
+      "mask_bit": 5,
+      "nozzle_map_channel": 8,
+      "x_tracking_mm": -10.066417456998911,
+      "y_tracking_mm": 98.07354657516264,
+      "left_boundary_mm": -12.614468575941755,
+      "right_boundary_mm": -7.505087474351338
+    },
+    {
+      "nozzle_id": 3,
+      "gate": -1,
+      "label": "-V1",
+      "physical_valve": "V5",
+      "terminal": "J6",
+      "gpio": 5,
+      "mask_bit": 4,
+      "nozzle_map_channel": 9,
+      "x_tracking_mm": -4.9437574917037646,
+      "y_tracking_mm": 98.11408080362577,
+      "left_boundary_mm": -7.505087474351338,
+      "right_boundary_mm": -2.3981557129364854
+    },
+    {
+      "nozzle_id": 4,
+      "gate": 0,
+      "label": "V0",
+      "physical_valve": "V4",
+      "terminal": "J5",
+      "gpio": 4,
+      "mask_bit": 3,
+      "nozzle_map_channel": 10,
+      "x_tracking_mm": 0.14744606583079373,
+      "y_tracking_mm": 98.10894719684359,
+      "left_boundary_mm": -2.3981557129364854,
+      "right_boundary_mm": 2.6945582534101162
+    },
+    {
+      "nozzle_id": 5,
+      "gate": 1,
+      "label": "+V1",
+      "physical_valve": "V3",
+      "terminal": "J4",
+      "gpio": 3,
+      "mask_bit": 2,
+      "nozzle_map_channel": 11,
+      "x_tracking_mm": 5.241670440989439,
+      "y_tracking_mm": 98.12531150672466,
+      "left_boundary_mm": 2.6945582534101162,
+      "right_boundary_mm": 7.797415750661152
+    },
+    {
+      "nozzle_id": 6,
+      "gate": 2,
+      "label": "+V2",
+      "physical_valve": "V2",
+      "terminal": "J3",
+      "gpio": 2,
+      "mask_bit": 1,
+      "nozzle_map_channel": 12,
+      "x_tracking_mm": 10.353161060332864,
+      "y_tracking_mm": 98.06805877273679,
+      "left_boundary_mm": 7.797415750661152,
+      "right_boundary_mm": 12.922683342291123
+    },
+    {
+      "nozzle_id": 7,
+      "gate": 3,
+      "label": "+V3",
+      "physical_valve": "V1",
+      "terminal": "J2",
+      "gpio": 1,
+      "mask_bit": 0,
+      "nozzle_map_channel": 13,
+      "x_tracking_mm": 15.492205624249381,
+      "y_tracking_mm": 98.15641376243043,
+      "left_boundary_mm": 12.922683342291123,
+      "right_boundary_mm": 18.06172790620764
+    }
+  ],
+  "activation": {
+    "active_for_machine_jobs": true,
+    "automatic_sorting_enabled": false,
+    "next_step": "Remove the alignment tool, then validate the new calibration and map in an attended live trial. Automatic valve plans remain disabled in commissioning mode.",
+    "previous_calibration_pack": "/home/doceave/Beano/Camera_Tuner/beano-deed5ac0914f/final-product-2026-10-18_12-41-56-r4",
+    "previous_nozzle_map": "/home/doceave/Beano/pinkplane-align/nozzle-map_20261106T122534.718267Z_down-30mm_depth-15mm_wired.json",
+    "activated_utc": "2026-12-28T14:06:29.903812+00:00",
+    "configuration_id": "eb4167f7de1fd46563f4183839a3c6d2aed7e0478f309b82c91c2487bc67e482",
+    "settings_file": "/home/doceave/Beano/ESP_Web_controller/app/static/candidate-settings-s3-speaker-v11.json",
+    "settings_name": "Candidate 11 · 60 Hz / seven valves",
+    "settings_fingerprint": "d4c59b2ea5f6ca36b04154f747bf1d0c6c0e2e45a9e4816601b1bcc245be9f3f",
+    "config_backup": "/home/doceave/Beano/BeanoFlight/var/machine-jobs/config.before-seven-valve-activation-20261228T140629Z.json",
+    "service": "beano-machine-jobs.service",
+    "verified_from_live_catalog": true,
+    "archived_settings_files": [
+      "/home/doceave/Beano/ESP_Web_controller/app/static/candidate-settings-s3-speaker-v10.json",
+      "/home/doceave/Beano/ESP_Web_controller/app/static/candidate-settings-s3-speaker-v9.json",
+      "/home/doceave/Beano/ESP_Web_controller/app/static/candidate-settings.json",
+      "/home/doceave/Beano/ESP_Web_controller/app/static/candidate-settings-s3-v6.json",
+      "/home/doceave/Beano/ESP_Web_controller/app/static/candidate-settings-s3-v5.json",
+      "/home/doceave/Beano/ESP_Web_controller/app/static/candidate-settings-s3-v4.json",
+      "/home/doceave/Beano/ESP_Web_controller/app/static/candidate-settings-s3-v3.json"
+    ],
+    "control_panels": {
+      "jetson_waveform": "Candidate 11 served and verified over HTTP",
+      "raspberry_pi_beanosort": "Candidate 11 static preset and controls deployed with previous-file hash checks and backups; served content verified over LAN"
+    },
+    "validation": {
+      "waveform_gui_regression": "1 passed",
+      "beanosort_controls_tests": "17 passed",
+      "calibration_payload_checksums_verified": true,
+      "settings_camera_timing_matches_both_profiles": true,
+      "valve_recipe_map_pinning_passed": true,
+      "live_catalog_configuration_verified": true,
+      "outputs_off_after_activation": true,
+      "sorting_job_started": false
+    }
+  },
+  "review_artifacts": {
+    "screenshot": "/home/doceave/Beano/BeanoFlight/var/diagnostics/nozzle-alignment-2026-12-28/capture-review.png",
+    "results_screenshot": "/home/doceave/Beano/BeanoFlight/var/diagnostics/nozzle-alignment-2026-12-28/capture-results.png"
+  },
+  "completion": {
+    "illumination_off": true,
+    "triggers_off": true,
+    "conveyor_off": true,
+    "vibration_motor_off": true,
+    "speaker_off": true,
+    "valves_off": true,
+    "controller_lease_released": true,
+    "cameras_released": true
+  }
+}

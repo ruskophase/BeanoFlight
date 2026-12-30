@@ -1,0 +1,104 @@
+{
+  "schema": "beano-sorting-settings/v1",
+  "name": "Candidate 11 · 60 Hz / seven valves",
+  "saved_date": "2026-12-28",
+  "air_pressure": {
+    "value": 30,
+    "unit": "PSI",
+    "source": "Operator specified; manually regulated"
+  },
+  "duration_seconds": 600,
+  "conveyor": {
+    "speed_steps_per_second": 60,
+    "legacy_s2_direction": "reverse",
+    "direction": "forward",
+    "acceleration_steps_per_second_squared": 10,
+    "lidar_settings": {
+      "enabled": true,
+      "threshold_mm": 85,
+      "kp": 5.0,
+      "ki": 1.0
+    },
+    "lidar_control_policy": "pi-zero-hold-v1"
+  },
+  "cameras": {
+    "frame_rate_hz": 60.0,
+    "trigger_low_us": 50,
+    "strobe_lead_us": 20,
+    "strobe_lag_us": 16
+  },
+  "valves": {
+    "lead_ms": 4,
+    "lag_ms": 0,
+    "pulse_duration_ms": 4,
+    "gpio_by_output": {
+      "-V3": 7,
+      "-V2": 6,
+      "-V1": 5,
+      "V0": 4,
+      "+V1": 3,
+      "+V2": 2,
+      "+V3": 1
+    },
+    "nozzle_map": "pinkplane-align/nozzle-map_20261228T134859.070831Z_down-60mm_depth-0mm_wired.json",
+    "previous_nozzle_map": "pinkplane-align/nozzle-map_20261106T122534.718267Z_down-30mm_depth-15mm_wired.json",
+    "nozzle_map_sha256": "358aadd46c4bc7ec17ede82be85c989e9a2f60aa517ecc836a60a2fefc86b910",
+    "nozzle_map_updated_utc": "2026-12-28T14:03:22.681713+00:00",
+    "wiring_id": "caml-right-to-left-v1-v7-20261226"
+  },
+  "selection_policy": {
+    "version": "exploratory-white-L19-C5p5-S020-colour-only-first-stereo-v4",
+    "colour_per_camera": {
+      "lab_l_mean_min_inclusive": 19,
+      "lab_chroma_mean_max_inclusive": 5.5,
+      "hsv_saturation_mean_max_inclusive": 0.2
+    },
+    "live_evidence": "First valid complete calibrated stereo frame must pass all three colour thresholds in both cameras. No physical size or volume calculation/filter. A confirmed track and timely nozzle prediction are separately required. A failing first valid sample excludes the track.",
+    "required_stereo_observations": 1,
+    "size_filter_enabled": false,
+    "volume_calculation_enabled": false,
+    "neighbour_rule": "Withhold if another predicted track has >=0.05 probability at a selected nozzle and crosses within its firing window plus 10ms either side",
+    "nozzle_channels": [
+      -3,
+      -2,
+      -1,
+      0,
+      1,
+      2,
+      3
+    ],
+    "maximum_frame_age_before_measurement_ms": 35,
+    "minimum_actuator_notice_ms": 4,
+    "requested_crop_size_px": 192,
+    "measurement_scheduling": "One in-flight background stereo measurement; no queue; immutable RAW frame retained until completion; tracking and ready actuation commands take priority.",
+    "maximum_measurements_in_flight": 1,
+    "clock_mapping": "Tegra hardware counter to host monotonic; refreshed once per second with measured source/host rate; immutable mapping per submitted plan",
+    "clock_sample_maximum_age_ms": 3000,
+    "clock_mapping_maximum_jump_ms": 1,
+    "calibration_pack": "Camera_Tuner/beano-e574cbe4787c/final-product-2026-12-27_12-46-22",
+    "script_sha256": {
+      "white_rule.py": "5046fd23cca4c37ab7ea641f189a94e813ad4ebcfaf12630177585505290dd6b",
+      "run_sorting_trial.py": "9d5241b80da9845eb1812301b44f6eef939aed1034545db7ed0fd15ffef546f0"
+    },
+    "purity_target": 0.995,
+    "purity_verified": false,
+    "calibration_validation_status": "Inherited white-bean thresholds have not been revalidated with the new colour calibration; the selected machine-job recipe controls selection."
+  },
+  "derived_from": "Candidate 10 · Peak RMS at fixed speaker drive",
+  "reference_run_note": "Feed and valve pulse settings inherited from Candidate 10; optical calibration and measured seven-valve alignment updated on 2026-12-28.",
+  "status": "New optical calibration and seven-valve map activated. Live sorting validation pending.",
+  "derived_from_settings_sha256": "df127502f570edeac7b780d992f890806a7b2b13ac97b5f1a43330d5f7035895",
+  "controller_board": "esp32-s3-rev-b",
+  "controller_mapping_note": "CH3/CH4 drive alternate halves of each speaker cycle. FORWARD conveys toward the tray.",
+  "vibration_speaker": {
+    "method": "speaker-peak-v2",
+    "frequency_hz": 37.0,
+    "duty_percent": 8.0,
+    "interval_s": 5.0
+  },
+  "calibration": {
+    "bundle_id": "beano-e574cbe4787c",
+    "bundle_manifest_sha256": "955eb5e3a1f91f83450194f04c556823a5655a4a008e7f4f01308f0a4f13c420",
+    "homography_sha256": "674b2aeb5d4a20b6fa65bcc4ab61a0cdf9d43620bc68e42a48c93e8c2abc1262"
+  }
+}

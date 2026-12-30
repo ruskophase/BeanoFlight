@@ -1,0 +1,164 @@
+{
+  "schema": "beano-source-baseline/v1",
+  "review_date": "2026-12-26",
+  "recorded_at_utc": "2026-12-26T10:17:11.173665+00:00",
+  "scope": "Source preservation and integration planning; not a qualified seven-valve release.",
+  "repositories": [
+    {
+      "local_project": "BeanoFastCap",
+      "repository": "ruskophase/BeanoFastCap",
+      "branch": "agent/restore-60fps-and-harden-startup",
+      "source_revision": "6ba7a33e99736020119bf74b2dcc2552ef9768ad",
+      "upstream": "origin/agent/restore-60fps-and-harden-startup",
+      "default_branch_revision": "632a8c687b0c01a3b3da8614a4eb9f74d2b85a20"
+    },
+    {
+      "local_project": "BeanoFlight",
+      "repository": "ruskophase/BeanoFlight",
+      "branch": "agent/asynchronous-simulation",
+      "source_revision": "3eaba2e7ad21c01b78a7d7fb07a3cb1151f7b388",
+      "upstream": "origin/agent/asynchronous-simulation",
+      "default_branch_revision": "1042c99d5a4a0c465c19189074b1ff5e9baf3743"
+    },
+    {
+      "local_project": "BeanoPCBs",
+      "repository": "ruskophase/Beano",
+      "branch": "main",
+      "source_revision": "9bc163d44d206ab2cf9928c647e27d7f44ecdbd7",
+      "upstream": "origin/main",
+      "default_branch_revision": "9bc163d44d206ab2cf9928c647e27d7f44ecdbd7"
+    },
+    {
+      "local_project": "BeanoVideoPlayer",
+      "repository": "ruskophase/BeanoVideoPlayer",
+      "branch": "agent/add-playback-controls-and-homography",
+      "source_revision": "d2530ced5eb7a437e035d4a5ed44ac2765be5233",
+      "upstream": "origin/agent/add-playback-controls-and-homography",
+      "default_branch_revision": "e04f069218e94d7654da9c5ac03e8d0c1cae3bf5"
+    },
+    {
+      "local_project": "Camera_Tuner",
+      "repository": "ruskophase/Camera_Tuner",
+      "branch": "agent/configurable-60fps-calibration",
+      "source_revision": "eb37d4da7dcab450d5e05be34f8642ea8fc805ca",
+      "upstream": "origin/agent/configurable-60fps-calibration",
+      "default_branch_revision": "87e92eee8df861821847d391cb68910750f3ff27"
+    },
+    {
+      "local_project": "ESP_Web_controller",
+      "repository": "ruskophase/ESP_Web_controller",
+      "branch": "agent/add-vibration-and-conveyor-controls",
+      "source_revision": "c342c280934d06337b053a4c0d085dc558bbd4db",
+      "upstream": "origin/agent/add-vibration-and-conveyor-controls",
+      "default_branch_revision": "87f2e619e083079870c192d6bc80f4b2ed9654fb"
+    },
+    {
+      "local_project": "PCB_Builder",
+      "repository": "ruskophase/PCB_Builder",
+      "branch": "main",
+      "source_revision": "25453399abffcbf410205adacfff1ac238c3f3b9",
+      "upstream": "origin/main",
+      "default_branch_revision": "25453399abffcbf410205adacfff1ac238c3f3b9"
+    },
+    {
+      "local_project": "beano_dataset_tools",
+      "repository": "ruskophase/beano_dataset_tools",
+      "branch": "agent/temp-90-flat-roi",
+      "source_revision": "12594d7ed5084c0f979e94f79aa66434a76a9aa0",
+      "upstream": "origin/agent/temp-90-flat-roi",
+      "default_branch_revision": "dd84e02fc5106c2cd71524472ee709a642dc934e"
+    },
+    {
+      "local_project": "beano_esp",
+      "repository": "ruskophase/beano_esp",
+      "branch": "agent/s2-mini-dual-timing",
+      "source_revision": "02ac5b2af2faa851dd0c90856d1d3fc3ccbe9dac",
+      "upstream": "origin/agent/s2-mini-dual-timing",
+      "default_branch_revision": "26afb644e74f51ebf228832ef69e68de7db2256b"
+    },
+    {
+      "local_project": "jetson-imx296-trigger-driver",
+      "repository": "ruskophase/jetson-imx296-trigger-driver",
+      "branch": "agent/stage21-standby-order",
+      "source_revision": "d6d0cea5f9cca8588f8f77d49774bf95a4694740",
+      "upstream": "origin/agent/stage21-standby-order",
+      "default_branch_revision": "57f9116f70e34b81c91c71094c2636dde678ae2f"
+    },
+    {
+      "local_project": "pinkplane-align",
+      "repository": "ruskophase/pinkplane-align",
+      "branch": "agent/add-intrinsic-calibration",
+      "source_revision": "aa0e539d5dcfcb62e5fa6866d00aef9d0d7ea2a4",
+      "upstream": "origin/agent/add-intrinsic-calibration",
+      "default_branch_revision": "7703d75edf91db243e52b4c7875f0327fa8a78f6"
+    }
+  ],
+  "historical_worktrees": [
+    {
+      "repository": "ruskophase/BeanoFlight",
+      "branch": "archive/speaker-feeder-checkpoint-2026-12-26",
+      "revision": "8e5dfa3b36a278a9346556f8b8e229ee06961e98",
+      "status": "Historical worktree snapshot; newer integrated implementations exist on the active branch. Not a deployment candidate."
+    },
+    {
+      "repository": "ruskophase/ESP_Web_controller",
+      "branch": "archive/speaker-feeder-checkpoint-2026-12-26",
+      "revision": "87098a2ce83d6b4628dd6a7b66fd9b85920af2c1",
+      "status": "Historical worktree snapshot; newer integrated implementations exist on the active branch. Not a deployment candidate."
+    },
+    {
+      "repository": "ruskophase/beano_esp",
+      "branch": "archive/speaker-feeder-checkpoint-2026-12-26",
+      "revision": "0e843a01238585209f9000e2512714e4519901d6",
+      "status": "Historical worktree snapshot; newer integrated implementations exist on the active branch. Not a deployment candidate."
+    }
+  ],
+  "source_findings": [
+    "The seven-output boot test still uses a three-channel sorting scheduler and host protocol.",
+    "Actuator source targets ESP32-S2. The waveform/speaker controller targets ESP32-S3. Verify the physical valve-controller identity before choosing a firmware target.",
+    "The inherited actuator boot-test width is 50 ms; its README records a 20 ms PCB-guide limit. Resolve the actual coil and driver pulse/duty limits before commissioning.",
+    "The inference-attached path and machine-job calibrated-feature path have separate scheduling and evidence policies.",
+    "Documented ResNet18 weights are an arbitrary-label timing prototype, not a validated bean defect classifier.",
+    "Most current software lives on development branches rather than main.",
+    "The PCB Builder Rev G1 LED strobe update was fetched and fast-forwarded locally."
+  ],
+  "planned_hardware_reported_by_user": {
+    "valves": 7,
+    "validation_camera": "525 fps capable Hikrobot, trigger cable pending; exact model and active mode not yet verified",
+    "selection_detection": "Optical light curtain to replace capacitive experiments; multi-bean performance not yet validated"
+  },
+  "validation_this_review": {
+    "valve_sequence_host_tests_passed": 1,
+    "capacitive_protocol_and_replay_tests_passed": 17,
+    "pcb_builder_model_tests_passed": 12,
+    "firmware_flashed": false,
+    "physical_run_started": false,
+    "historical_worktree_snapshots_qualified_for_deployment": false,
+    "read_only_controller_check": "Controller and valve bridge reported disconnected; installed identities could not be verified."
+  },
+  "next_milestones": [
+    "Identify installed controllers and software; pin compatible versions and rollback references.",
+    "Commission seven channel identities and CamL-relative nozzle positions; save electrical and geometric maps separately.",
+    "Refresh calibration and acquire a labelled reference with the final lighting and feeder arrangement.",
+    "Measure exposure, pair delivery, tracking, per-pair geometry/colour, inference, plan transmission, acceptance and execution timestamps on one clock model.",
+    "Integrate two distinct stereo observations per bean with the required calibrated colour and geometry on both; continue independent trajectory updates.",
+    "Validate bounded queues, numerical parity, two-observation coverage and positive valve-deadline margins in replay and live shadow mode.",
+    "Validate classification and physical selection with low-throughput seven-valve trials, then step up the measured operating envelope."
+  ],
+  "acceptance_notes": [
+    "Two synchronized stereo observations mean four images, at two distinct exposure times.",
+    "Report paired measurements, classification and on-time scheduling as separate coverage stages. Do not count late statistics as timely decisions.",
+    "Confirmed tracks are not an independent physical bean count; overlaps and undetected beans must stay visible in acceptance reports.",
+    "The selected-chute light curtain measures arrivals, not necessarily individual identity or the whole input population.",
+    "Archive replay and prior hardware measurements do not establish performance with the current lighting, feeder and seven-nozzle arrangement."
+  ],
+  "evidence_paths": [
+    "docs/benchmarks/2026-08-31-inference-attached-live-matrix.md",
+    "docs/benchmarks/2026-11-20-live-job-stereo-coverage.md",
+    "docs/benchmarks/2026-11-20-raw-decision-replay.md",
+    "docs/benchmarks/2026-11-21-1602-all-pass-through.md",
+    "docs/live-statistics-capture.md",
+    "docs/simulation.md",
+    "firmware/esp32_s2_actuator/README.md"
+  ]
+}

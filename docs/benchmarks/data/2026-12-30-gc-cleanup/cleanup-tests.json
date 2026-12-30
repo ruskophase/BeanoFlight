@@ -1,0 +1,28 @@
+{
+  "targeted_pytest": {
+    "passed": 111,
+    "duration_seconds": 29.47,
+    "files": [
+      "tests/test_live_source.py",
+      "tests/test_pipeline_measurements.py",
+      "tests/test_raw_replay.py",
+      "tests/test_machine_jobs.py",
+      "tests/test_runtime_gc.py",
+      "tests/test_runtime_timing.py",
+      "tests/test_diagnostic_clips.py",
+      "tests/test_roi_measurements.py"
+    ]
+  },
+  "production_files_changed": [
+    "live_source.py",
+    "machine_jobs/runner.py",
+    "machine_jobs/pipeline_measurements.py"
+  ],
+  "gc_policy_changed": false,
+  "hardware_used": false,
+  "source_sha256": {
+    "live_source.py": "0c30d6bf5eb894f88e39414c67f1b0ab6f88ce20f9df267bc65ef37733d71e5d",
+    "machine_jobs/runner.py": "b7720ace8c05e2e9befef824a960dbadea43f123e9530b8c39133057dd6991f9",
+    "machine_jobs/pipeline_measurements.py": "d610250b0a5acc8e2fb79063b56404f15adf5a632575b4ca7b9097c5eb7ae6ca"
+  }
+}

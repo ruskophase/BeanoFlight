@@ -1,0 +1,167 @@
+{
+  "screen_neighbours": true,
+  "bean_workers": 1,
+  "defer_full_search": true,
+  "rectangular_entry": false,
+  "parallel_views": true,
+  "cv_threads": 2,
+  "start_frame": 820,
+  "reference_tracks": 40,
+  "reference_tracks_without_confirmed_match": [
+    167
+  ],
+  "reference_tracks_split": {},
+  "confirmed_tracks_merged": {},
+  "confirmed_without_reference_track": [],
+  "rejected_detection_observations": {
+    "outside top birth region": 6,
+    "top entry pending (complete bean crop unavailable)": 9,
+    "left birth margin": 1,
+    "continuation of left birth margin": 4
+  },
+  "recording": "20261026T050213.812362Z-beans-90sps-vib28-gain60-3nozzles-test",
+  "kernel": "region",
+  "paced": true,
+  "modeled_clock": false,
+  "audit": false,
+  "confirmed_only": false,
+  "release_ms": 20,
+  "lead_ms": 4,
+  "nozzle_map": "nozzle-map_20261106T122534.718267Z_down-30mm_depth-15mm_wired.json",
+  "nozzle_map_sha256": "7a2e303579700670c0f5a195ffbcb8ea40c188f12573558272235f80c16da391",
+  "homography_sha256": "53ccca33ee0b527a3043909f850b1a9ed9927be6e0f5b91b53a831e70f8044db",
+  "opencv": "5.0.0",
+  "pace_fps_from_recording": 60.0,
+  "frames": 110,
+  "confirmed": 39,
+  "observed_unconfirmed_tracks": 0,
+  "confirmed_with_pair": 39,
+  "confirmed_with_prediction_and_pair": 39,
+  "measured_by_first_decision_deadline": 39,
+  "timely_with_observed_prediction_age_at_most_30ms": 38,
+  "confirmed_with_deadline_before_frame_delivery": 0,
+  "timely_at_transport_ms_same_schedule": {
+    "0": 39,
+    "10": 39,
+    "15": 39,
+    "20": 39,
+    "25": 38,
+    "30": 38
+  },
+  "confirmed_timely": 39,
+  "deadline_slack_ms": {
+    "min": 0.290904,
+    "p50": 22.606585,
+    "p95": 28.7496194,
+    "p99": 30.347516879999993,
+    "max": 31.078
+  },
+  "reference_compared": 39,
+  "reference_uncompared": 74,
+  "parity_max_L_left_L_right_area": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "parity_max_area_left_right": [
+    0.0,
+    0.0
+  ],
+  "parity_differences": 0,
+  "different_examples": [],
+  "uncompared_examples": [
+    [
+      820,
+      1326.91,
+      1018.656
+    ],
+    [
+      823,
+      147.668,
+      464.062
+    ],
+    [
+      824,
+      149.315,
+      729.628
+    ],
+    [
+      824,
+      933.463,
+      609.189
+    ],
+    [
+      825,
+      939.466,
+      891.932
+    ],
+    [
+      832,
+      699.182,
+      556.307
+    ],
+    [
+      832,
+      1251.421,
+      604.109
+    ],
+    [
+      833,
+      695.761,
+      833.509
+    ],
+    [
+      833,
+      1253.109,
+      895.079
+    ],
+    [
+      836,
+      777.924,
+      440.883
+    ]
+  ],
+  "shared_right_attempts": 0,
+  "attempted_pairs": 42,
+  "valid_pairs": 39,
+  "attempt_failures": {
+    "right_silhouette_incomplete": 2,
+    "right_component_unresolved_in_local_region": 1
+  },
+  "frame_work_ms": {
+    "min": 2.102569,
+    "p50": 3.519969,
+    "p95": 10.2260577,
+    "p99": 13.501112979999995,
+    "max": 16.568099
+  },
+  "measurement_ms_excl_localization": {
+    "min": 1.716791,
+    "p50": 2.6314130000000002,
+    "p95": 3.06780135,
+    "p99": 3.3485505699999996,
+    "max": 3.39694
+  },
+  "backlog_ms": {
+    "min": 0.014408,
+    "p50": 0.06847149999999999,
+    "p95": 0.07321295,
+    "p99": 0.07612996,
+    "max": 3.210392
+  },
+  "frames_backlogged_one_period": 0,
+  "misses": {},
+  "traced_observations": [],
+  "without_timely_fresh_observation": [
+    24
+  ],
+  "checks": {
+    "nonempty_confirmed_population": true,
+    "expected_confirmed_count": true,
+    "all_reference_identities_preserved": false,
+    "every_confirmed_track_has_both_properties": true,
+    "all_compared_values_match": true,
+    "every_confirmed_decision_on_time": true,
+    "every_confirmed_decision_has_fresh_observation": false
+  }
+}

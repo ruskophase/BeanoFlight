@@ -1,0 +1,125 @@
+{
+  "schema": "beano-valve-wiring/v1",
+  "wiring_id": "caml-right-to-left-v1-v7-20261226",
+  "confirmed_date": "2026-12-26",
+  "confirmation": "Operator states right-most nozzle is on V1; physical driver labels increase to V7 at the left-most nozzle, as viewed by CamL.",
+  "valve_controller": {
+    "target": "esp32s2",
+    "usb_serial": "84:f7:03:f2:9c:de",
+    "firmware_protocol": "beano-actuator-v4-7valve",
+    "observed_chip": "ESP32-S2FNR2",
+    "flash_bytes": 4194304,
+    "application_sha256": "6030ca9cf6d5c45f301c9404fd585f9dd6332482181ccdca2b919331caaae3f5",
+    "application_readback_verified": true,
+    "serial_port": "/dev/serial/by-id/usb-Espressif_ESP32-S2_84:f7:03:f2:9c:de-if00"
+  },
+  "waveform_controller": {
+    "target": "esp32s3",
+    "usb_serial": "90:da:72:74:5e:24",
+    "observed_firmware": "0.12.5-peak-sorter-s3"
+  },
+  "channels_caml_left_to_right": [
+    {
+      "gate": -3,
+      "label": "-V3",
+      "physical_valve": "V7",
+      "terminal": "J8",
+      "gpio": 7,
+      "mask_bit": 6,
+      "nozzle_map_channel": 7
+    },
+    {
+      "gate": -2,
+      "label": "-V2",
+      "physical_valve": "V6",
+      "terminal": "J7",
+      "gpio": 6,
+      "mask_bit": 5,
+      "nozzle_map_channel": 8
+    },
+    {
+      "gate": -1,
+      "label": "-V1",
+      "physical_valve": "V5",
+      "terminal": "J6",
+      "gpio": 5,
+      "mask_bit": 4,
+      "nozzle_map_channel": 9
+    },
+    {
+      "gate": 0,
+      "label": "V0",
+      "physical_valve": "V4",
+      "terminal": "J5",
+      "gpio": 4,
+      "mask_bit": 3,
+      "nozzle_map_channel": 10
+    },
+    {
+      "gate": 1,
+      "label": "+V1",
+      "physical_valve": "V3",
+      "terminal": "J4",
+      "gpio": 3,
+      "mask_bit": 2,
+      "nozzle_map_channel": 11
+    },
+    {
+      "gate": 2,
+      "label": "+V2",
+      "physical_valve": "V2",
+      "terminal": "J3",
+      "gpio": 2,
+      "mask_bit": 1,
+      "nozzle_map_channel": 12
+    },
+    {
+      "gate": 3,
+      "label": "+V3",
+      "physical_valve": "V1",
+      "terminal": "J2",
+      "gpio": 1,
+      "mask_bit": 0,
+      "nozzle_map_channel": 13
+    }
+  ],
+  "test_sequence": [
+    "V1 (+V3)",
+    "V2 (+V2)",
+    "V3 (+V1)",
+    "V4 (V0)",
+    "V5 (-V1)",
+    "V6 (-V2)",
+    "V7 (-V3)"
+  ],
+  "test_pulse_ms": 50,
+  "test_start_spacing_ms": 500,
+  "test_pulse_confirmation": "Operator confirmed 50 ms is suitable for the installed valves and driver on 2026-12-26.",
+  "geometry_status": "Pending new measured seven-nozzle alignment. This record contains no invented nozzle coordinates.",
+  "sorting_status": "Commissioning only; automatic plans must remain disabled until geometry is validated.",
+  "verification": {
+    "firmware_protocol_observed": "beano-actuator-v4-7valve",
+    "manual_test_output_masks_observed": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32,
+      64
+    ],
+    "manual_test_passed": true,
+    "outputs_off_after_test": true,
+    "physical_nozzle_order": "Operator observed the commissioning chase and confirmed all seven fired in order from CamL right-most V1 to left-most V7 on 2026-12-26.",
+    "automatic_sorting_enabled": false
+  },
+  "deployment": {
+    "actuator_unit": "beano-actuator.service",
+    "actuator_mode": "--headless --commissioning",
+    "updated_panels": [
+      "Jetson ESP_Web_controller",
+      "Raspberry Pi BeanoSort Sorter Controls"
+    ],
+    "s3_firmware_changed": false
+  }
+}

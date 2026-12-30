@@ -1,0 +1,180 @@
+{
+  "rectangular_entry": false,
+  "cv_threads": 1,
+  "start_frame": 0,
+  "reference_tracks": 3329,
+  "reference_tracks_without_confirmed_match": [],
+  "reference_tracks_split": {},
+  "confirmed_tracks_merged": {},
+  "confirmed_without_reference_track": [
+    329,
+    2290
+  ],
+  "rejected_detection_observations": {
+    "top entry pending (complete bean crop unavailable)": 724,
+    "outside top birth region": 167,
+    "left birth margin": 31,
+    "continuation of left birth margin": 94,
+    "right birth margin": 2,
+    "continuation of right birth margin": 5
+  },
+  "recording": "20261031T142353.136137Z-white-beans-5min-50sps-reverse-vib28-fps59p5-valves-off",
+  "kernel": "region",
+  "paced": false,
+  "audit": true,
+  "confirmed_only": false,
+  "release_ms": 20,
+  "lead_ms": 4,
+  "nozzle_map": "nozzle-map_20261106T122534.718267Z_down-30mm_depth-15mm_wired.json",
+  "nozzle_map_sha256": "7a2e303579700670c0f5a195ffbcb8ea40c188f12573558272235f80c16da391",
+  "homography_sha256": "53ccca33ee0b527a3043909f850b1a9ed9927be6e0f5b91b53a831e70f8044db",
+  "opencv": "5.0.0",
+  "pace_fps_from_recording": 59.5,
+  "frames": 17851,
+  "confirmed": 3331,
+  "observed_unconfirmed_tracks": 26,
+  "confirmed_with_pair": 3328,
+  "confirmed_with_prediction_and_pair": 3328,
+  "measured_by_first_decision_deadline": null,
+  "timely_with_observed_prediction_age_at_most_30ms": null,
+  "confirmed_with_deadline_before_frame_delivery": 12,
+  "timely_at_transport_ms_same_schedule": null,
+  "confirmed_timely": null,
+  "deadline_slack_ms": null,
+  "reference_compared": 9321,
+  "reference_uncompared": 12,
+  "parity_max_L_left_L_right_area": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "parity_max_area_left_right": [
+    0.0,
+    0.0
+  ],
+  "parity_differences": 0,
+  "different_examples": [],
+  "uncompared_examples": [
+    [
+      4688,
+      1155.375,
+      420.776
+    ],
+    [
+      6215,
+      1272.644,
+      618.2
+    ],
+    [
+      6994,
+      614.414,
+      864.858
+    ],
+    [
+      14251,
+      1305.629,
+      236.565
+    ],
+    [
+      14251,
+      1340.188,
+      265.79
+    ],
+    [
+      14252,
+      1309.178,
+      477.934
+    ],
+    [
+      14252,
+      1346.352,
+      505.938
+    ],
+    [
+      14715,
+      1024.187,
+      614.697
+    ],
+    [
+      17137,
+      1076.183,
+      209.06
+    ],
+    [
+      17137,
+      1120.147,
+      237.886
+    ]
+  ],
+  "shared_right_attempts": 21,
+  "attempted_pairs": 12585,
+  "valid_pairs": 12223,
+  "attempt_failures": {
+    "right_silhouette_incomplete": 96,
+    "left_silhouette_incomplete": 225,
+    "no_stereo_match": 13,
+    "shared_right_component": 21,
+    "no_right_measurement_component": 7
+  },
+  "frame_work_ms": {
+    "min": 2.693069,
+    "p50": 4.655139,
+    "p95": 12.6755695,
+    "p99": 17.353031,
+    "max": 27.848407
+  },
+  "measurement_ms_excl_localization": {
+    "min": 0.00256,
+    "p50": 2.926192,
+    "p95": 3.809827099999999,
+    "p99": 4.38363657,
+    "max": 14.39199
+  },
+  "backlog_ms": {},
+  "frames_backlogged_one_period": 0,
+  "misses": {
+    "329": {
+      "attempts": 2,
+      "evidence_failures": {
+        "no_stereo_match": 2
+      },
+      "first_seen": 2084,
+      "first_prediction": 2085,
+      "first_valid_pair": null,
+      "numeric_slack_ms": null,
+      "decision_frame": null,
+      "deadline_from_decision_frame_ms": null,
+      "has_pair": false,
+      "deadline_slack_ms": null
+    },
+    "2769": {
+      "attempts": 2,
+      "evidence_failures": {
+        "shared_right_component": 2
+      },
+      "first_seen": 14251,
+      "first_prediction": 14252,
+      "first_valid_pair": null,
+      "numeric_slack_ms": null,
+      "decision_frame": null,
+      "deadline_from_decision_frame_ms": null,
+      "has_pair": false,
+      "deadline_slack_ms": null
+    },
+    "3243": {
+      "attempts": 2,
+      "evidence_failures": {
+        "shared_right_component": 2
+      },
+      "first_seen": 17137,
+      "first_prediction": 17138,
+      "first_valid_pair": null,
+      "numeric_slack_ms": null,
+      "decision_frame": null,
+      "deadline_from_decision_frame_ms": null,
+      "has_pair": false,
+      "deadline_slack_ms": null
+    }
+  },
+  "traced_observations": []
+}

@@ -1,0 +1,247 @@
+{
+  "20261016T171927.080955Z-beans-90sps-vib28-3nozzles-test-less-RAW.zip": {
+    "sampled_tracks": 5358,
+    "samples": 14885,
+    "ratio_below_0p1": 6,
+    "ratio_percentiles": [
+      0.30676197347261985,
+      1.047785362123333,
+      2.28576919631054
+    ],
+    "all_steps": {
+      "count": 9527,
+      "left_right_lateral_abs_p995": [
+        17.617704299967276,
+        21.156568324220192
+      ],
+      "left_right_down_p005": [
+        162.56587360960668,
+        158.1472317472049
+      ],
+      "left_right_down_median": [
+        197.2620950398989,
+        191.86400221688035
+      ],
+      "either_up": 0,
+      "both_up_at_least_10px": 0,
+      "both_lateral_above_100px": 8
+    },
+    "first_steps_in_consecutive_triplets": {
+      "count": 48,
+      "left_right_lateral_abs_p995": [
+        10.795492413002275,
+        15.58599602260206
+      ],
+      "left_right_down_p005": [
+        190.17639689351745,
+        187.4324869434707
+      ],
+      "left_right_down_median": [
+        205.18259534452665,
+        199.35194481803143
+      ],
+      "either_up": 0,
+      "both_up_at_least_10px": 0,
+      "both_lateral_above_100px": 0
+    },
+    "severe_cases": []
+  },
+  "20261017T105257.707004Z-beans-90sps-vib28-gain60-3nozzles-test-less-RAW.zip": {
+    "sampled_tracks": 4818,
+    "samples": 13846,
+    "ratio_below_0p1": 0,
+    "ratio_percentiles": [
+      0.5014465049746999,
+      1.042668134163641,
+      2.0766071802760635
+    ],
+    "all_steps": {
+      "count": 9028,
+      "left_right_lateral_abs_p995": [
+        14.55058625337577,
+        17.231988853509883
+      ],
+      "left_right_down_p005": [
+        162.72114352831747,
+        159.64447475543588
+      ],
+      "left_right_down_median": [
+        197.98588656260455,
+        193.30144338744913
+      ],
+      "either_up": 1,
+      "both_up_at_least_10px": 1,
+      "both_lateral_above_100px": 4
+    },
+    "first_steps_in_consecutive_triplets": {
+      "count": 18,
+      "left_right_lateral_abs_p995": [
+        173.3335308003092,
+        163.56756833491886
+      ],
+      "left_right_down_p005": [
+        197.71880746246248,
+        194.39295738229316
+      ],
+      "left_right_down_median": [
+        203.138293808888,
+        198.1539272203565
+      ],
+      "either_up": 0,
+      "both_up_at_least_10px": 0,
+      "both_lateral_above_100px": 1
+    },
+    "severe_cases": [
+      [
+        "3963",
+        12849,
+        12850,
+        170.77610348006056,
+        -159.9558048450945,
+        -168.7775713026714,
+        -147.90769414576184
+      ]
+    ]
+  },
+  "20261017T123522.515243Z-beans-90sps-vib28-gain120-3nozzles-test-less-RAW.zip": {
+    "sampled_tracks": 5758,
+    "samples": 16666,
+    "ratio_below_0p1": 3,
+    "ratio_percentiles": [
+      0.4853024032435712,
+      1.0374338579681868,
+      2.0508503715937945
+    ],
+    "all_steps": {
+      "count": 10908,
+      "left_right_lateral_abs_p995": [
+        13.574963742228562,
+        15.869725214715777
+      ],
+      "left_right_down_p005": [
+        164.38121021101048,
+        160.73953115258118
+      ],
+      "left_right_down_median": [
+        198.70828125668902,
+        193.81251588067437
+      ],
+      "either_up": 0,
+      "both_up_at_least_10px": 0,
+      "both_lateral_above_100px": 0
+    },
+    "first_steps_in_consecutive_triplets": {
+      "count": 32,
+      "left_right_lateral_abs_p995": [
+        14.89852883215356,
+        11.274965112657657
+      ],
+      "left_right_down_p005": [
+        191.64636885390487,
+        186.86009492594843
+      ],
+      "left_right_down_median": [
+        203.88821448349722,
+        200.89392935266656
+      ],
+      "either_up": 0,
+      "both_up_at_least_10px": 0,
+      "both_lateral_above_100px": 0
+    },
+    "severe_cases": []
+  },
+  "20261026T050213.812362Z-beans-90sps-vib28-gain60-3nozzles-test": {
+    "sampled_tracks": 1129,
+    "samples": 3304,
+    "ratio_below_0p1": 2,
+    "ratio_percentiles": [
+      0.3450865119454159,
+      1.0150738051899162,
+      1.6584971489966116
+    ],
+    "all_steps": {
+      "count": 2175,
+      "left_right_lateral_abs_p995": [
+        17.200092229599274,
+        16.735833722842
+      ],
+      "left_right_down_p005": [
+        217.40799166606126,
+        220.4903682622727
+      ],
+      "left_right_down_median": [
+        243.1378514349266,
+        243.74169400051701
+      ],
+      "either_up": 0,
+      "both_up_at_least_10px": 0,
+      "both_lateral_above_100px": 1
+    },
+    "first_steps_in_consecutive_triplets": {
+      "count": 159,
+      "left_right_lateral_abs_p995": [
+        10.567350146895826,
+        15.077725640477869
+      ],
+      "left_right_down_p005": [
+        220.70714894001878,
+        226.98455717015
+      ],
+      "left_right_down_median": [
+        235.20559510046533,
+        236.6102731959304
+      ],
+      "either_up": 0,
+      "both_up_at_least_10px": 0,
+      "both_lateral_above_100px": 0
+    },
+    "severe_cases": []
+  },
+  "20261031T142353.136137Z-white-beans-5min-50sps-reverse-vib28-fps59p5-valves-off": {
+    "sampled_tracks": 3329,
+    "samples": 9333,
+    "ratio_below_0p1": 2,
+    "ratio_percentiles": [
+      0.3105194021505699,
+      1.0172924047038687,
+      1.9380316004250258
+    ],
+    "all_steps": {
+      "count": 6004,
+      "left_right_lateral_abs_p995": [
+        17.47093266939284,
+        19.927873940335292
+      ],
+      "left_right_down_p005": [
+        214.3321131118086,
+        217.32560354530384
+      ],
+      "left_right_down_median": [
+        238.3563766234085,
+        239.9151588059767
+      ],
+      "either_up": 0,
+      "both_up_at_least_10px": 0,
+      "both_lateral_above_100px": 3
+    },
+    "first_steps_in_consecutive_triplets": {
+      "count": 433,
+      "left_right_lateral_abs_p995": [
+        11.706231184824938,
+        16.61277782996246
+      ],
+      "left_right_down_p005": [
+        225.51722145712912,
+        227.9282466404306
+      ],
+      "left_right_down_median": [
+        236.56272205353392,
+        238.31636517263894
+      ],
+      "either_up": 0,
+      "both_up_at_least_10px": 0,
+      "both_lateral_above_100px": 0
+    },
+    "severe_cases": []
+  }
+}

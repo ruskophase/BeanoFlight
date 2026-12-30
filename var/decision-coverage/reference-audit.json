@@ -1,0 +1,104 @@
+{
+  "rectangular_entry": false,
+  "cv_threads": 1,
+  "start_frame": 0,
+  "reference_tracks": 1129,
+  "reference_tracks_without_confirmed_match": [],
+  "reference_tracks_split": {},
+  "confirmed_tracks_merged": {},
+  "confirmed_without_reference_track": [],
+  "rejected_detection_observations": {
+    "top entry pending (complete bean crop unavailable)": 283,
+    "left birth margin": 24,
+    "continuation of left birth margin": 69,
+    "right birth margin": 1,
+    "continuation of right birth margin": 3,
+    "outside top birth region": 46
+  },
+  "recording": "20261026T050213.812362Z-beans-90sps-vib28-gain60-3nozzles-test",
+  "kernel": "region",
+  "paced": false,
+  "audit": true,
+  "confirmed_only": false,
+  "release_ms": 20,
+  "lead_ms": 4,
+  "nozzle_map": "nozzle-map_20261106T122534.718267Z_down-30mm_depth-15mm_wired.json",
+  "nozzle_map_sha256": "7a2e303579700670c0f5a195ffbcb8ea40c188f12573558272235f80c16da391",
+  "homography_sha256": "53ccca33ee0b527a3043909f850b1a9ed9927be6e0f5b91b53a831e70f8044db",
+  "opencv": "5.0.0",
+  "pace_fps_from_recording": 60.0,
+  "frames": 3601,
+  "confirmed": 1129,
+  "observed_unconfirmed_tracks": 1,
+  "confirmed_with_pair": 1129,
+  "confirmed_with_prediction_and_pair": 1129,
+  "measured_by_first_decision_deadline": null,
+  "timely_with_observed_prediction_age_at_most_30ms": null,
+  "confirmed_with_deadline_before_frame_delivery": 2,
+  "timely_at_transport_ms_same_schedule": null,
+  "confirmed_timely": null,
+  "deadline_slack_ms": null,
+  "reference_compared": 3300,
+  "reference_uncompared": 4,
+  "parity_max_L_left_L_right_area": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "parity_max_area_left_right": [
+    0.0,
+    0.0
+  ],
+  "parity_differences": 0,
+  "different_examples": [],
+  "uncompared_examples": [
+    [
+      1585,
+      1142.968,
+      957.453
+    ],
+    [
+      1585,
+      1217.595,
+      941.892
+    ],
+    [
+      2549,
+      1116.344,
+      589.697
+    ],
+    [
+      2549,
+      1169.735,
+      590.994
+    ]
+  ],
+  "shared_right_attempts": 8,
+  "attempted_pairs": 4476,
+  "valid_pairs": 4283,
+  "attempt_failures": {
+    "right_silhouette_incomplete": 35,
+    "left_silhouette_incomplete": 139,
+    "no_right_measurement_component": 5,
+    "shared_right_component": 8,
+    "no_stereo_match": 6
+  },
+  "frame_work_ms": {
+    "min": 2.818482,
+    "p50": 8.032999,
+    "p95": 17.59296,
+    "p99": 22.861682,
+    "max": 33.059744
+  },
+  "measurement_ms_excl_localization": {
+    "min": 0.002784,
+    "p50": 3.019672,
+    "p95": 3.9964999999999997,
+    "p99": 4.695703029999998,
+    "max": 15.17583
+  },
+  "backlog_ms": {},
+  "frames_backlogged_one_period": 0,
+  "misses": {},
+  "traced_observations": []
+}

@@ -1,0 +1,46 @@
+{
+  "schema": "beanoscope-v4l2-pair/v1",
+  "name": "Example only - replace with measured stereo mode and revision",
+  "shutter_extra": 0,
+  "shutter_delay": 0,
+  "cameras": {
+    "CamL": {
+      "device": "/dev/v4l/by-id/REPLACE-CamL",
+      "card": "REPLACE camera model",
+      "bus": "REPLACE CamL bus identity",
+      "max_fps": 500,
+      "width": 640,
+      "height": 480,
+      "pixel_format": "RGGB",
+      "bytes_per_line": 640,
+      "bit_shift": 0,
+      "decoded_white_level": 255,
+      "cfa": "RGGB",
+      "trigger_control": "trigger_mode",
+      "fixed_controls": {
+        "trigger_mode": 1,
+        "gain": 0,
+        "exposure_auto": 1
+      }
+    },
+    "CamR": {
+      "device": "/dev/v4l/by-id/REPLACE-CamR",
+      "card": "REPLACE camera model",
+      "bus": "REPLACE CamR bus identity",
+      "max_fps": 500,
+      "width": 640,
+      "height": 480,
+      "pixel_format": "RGGB",
+      "bytes_per_line": 640,
+      "bit_shift": 0,
+      "decoded_white_level": 255,
+      "cfa": "RGGB",
+      "trigger_control": "trigger_mode",
+      "fixed_controls": {
+        "trigger_mode": 1,
+        "gain": 0,
+        "exposure_auto": 1
+      }
+    }
+  }
+}

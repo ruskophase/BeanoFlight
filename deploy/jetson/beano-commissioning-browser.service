@@ -1,0 +1,13 @@
+[Unit]
+Description=Beano commissioning browser interface (loopback only)
+PartOf=beano-commissioning.target
+BindsTo=beano-commissioning-desktop.service
+After=beano-commissioning-desktop.service
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/python3 %h/Beano/BeanoFlight/deploy/jetson/commissioning_desktop.py prepare-web
+ExecStart=/usr/bin/websockify --web=%t/beano-commissioning/web 127.0.0.1:8097 127.0.0.1:5907
+Restart=on-failure
+RestartSec=3
+UMask=0077
