@@ -43,7 +43,8 @@ class JetsonBootProfileTests(unittest.TestCase):
         rendered = boot_profiles.render_profiles(SOURCE)
         boot_profiles.validate(rendered)
 
-        self.assertIn("DEFAULT BEANO_DESKTOP", rendered)
+        self.assertIn("DEFAULT BEANO_HEADLESS_PERFORMANCE\n", rendered)
+        self.assertIn("TIMEOUT 100\n", rendered)
         self.assertIn("LABEL primary", rendered)
         self.assertEqual(rendered.count("LABEL BEANO_"), 6)
         self.assertIn("systemd.unit=multi-user.target", rendered)
@@ -54,6 +55,27 @@ class JetsonBootProfileTests(unittest.TestCase):
         once = boot_profiles.render_profiles(SOURCE)
         twice = boot_profiles.render_profiles(once)
         self.assertEqual(once, twice)
+
+    def test_default_has_camera_overlay_and_both_performance_flags(self):
+        rendered = boot_profiles.render_profiles(SOURCE)
+        _, blocks = boot_profiles._blocks(rendered)
+        profiles = dict(blocks)
+        default = profiles[boot_profiles.DEFAULT_LABEL]
+        self.assertEqual(boot_profiles._field(default, "FDT"), "/boot/camera.dtb")
+        self.assertEqual(boot_profiles._field(default, "OVERLAYS"), "/boot/camera.dtbo")
+        self.assertEqual(
+            boot_profiles._field(default, "APPEND"),
+            "base root=PARTUUID=123 rw systemd.unit=multi-user.target beanoflight.performance=1",
+        )
+        original = dict(boot_profiles._blocks(SOURCE)[1])
+        self.assertEqual(profiles["primary"], original["primary"])
+
+    def test_missing_menu_defaults_are_added(self):
+        source = SOURCE.replace("TIMEOUT 50\nDEFAULT JetsonIO\n", "")
+        rendered = boot_profiles.render_profiles(source)
+        boot_profiles.validate(rendered)
+        self.assertIn("DEFAULT BEANO_HEADLESS_PERFORMANCE\n", rendered)
+        self.assertIn("TIMEOUT 100\n", rendered)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,9 @@ import time
 from pathlib import Path
 
 DEFAULT_CONFIG = Path("/boot/extlinux/extlinux.conf")
+DEFAULT_LABEL = "BEANO_HEADLESS_PERFORMANCE"
+# extlinux TIMEOUT is measured in tenths of a second.
+BOOT_TIMEOUT = 100
 MANAGED_LABELS = {
     "JetsonIO",
     "IMX296_SAFE",
@@ -89,7 +92,12 @@ def render_profiles(text: str) -> str:
         if safe_append.startswith(base_append):
             safe_extra = safe_append[len(base_append) :].strip() or safe_extra
 
-    prefix = re.sub(r"(?m)^DEFAULT\s+\S+\s*$", "DEFAULT BEANO_DESKTOP", prefix)
+    for name, value in (("DEFAULT", DEFAULT_LABEL), ("TIMEOUT", BOOT_TIMEOUT)):
+        prefix, count = re.subn(
+            rf"(?m)^{name}[^\S\n]+[^\n]*$", f"{name} {value}", prefix
+        )
+        if not count:
+            prefix = f"{name} {value}\n" + prefix
     retained = [block for label, block in blocks if label not in MANAGED_LABELS]
     profiles = [
         _entry("BEANO_DESKTOP", "Beano Desktop: IMX296 cameras", fields),
@@ -136,6 +144,10 @@ def validate(text: str) -> None:
         raise ValueError(f"generated boot configuration is missing {sorted(missing)}")
     if len(labels) != len(set(labels)):
         raise ValueError("generated boot configuration contains duplicate labels")
+    if _field(_prefix, "DEFAULT") not in labels:
+        raise ValueError("default boot profile does not exist")
+    if _field(_prefix, "TIMEOUT") != str(BOOT_TIMEOUT):
+        raise ValueError("boot menu must wait 10 seconds")
     for label, block in blocks:
         if label.startswith("BEANO_"):
             for field in ("LINUX", "FDT", "INITRD", "APPEND", "OVERLAYS"):

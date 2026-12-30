@@ -216,20 +216,24 @@ def component_crop_mask(
     if not candidates:
         return None
     _distance, selected = min(candidates, key=lambda item: item[0])
-    component = np.asarray(labels == selected, dtype=np.uint8) * 255
-    native = cv2.resize(
-        component,
-        (foreground.shape[1] * native_scale, foreground.shape[0] * native_scale),
-        interpolation=cv2.INTER_NEAREST,
-    )
     centre_x, centre_y = (round(value) for value in centroid_native_px)
     left = centre_x - crop_size_px // 2
     top = centre_y - crop_size_px // 2
     right = left + crop_size_px
     bottom = top + crop_size_px
-    if left < 0 or top < 0 or right > native.shape[1] or bottom > native.shape[0]:
+    if (left < 0 or top < 0 or right > foreground.shape[1] * native_scale
+            or bottom > foreground.shape[0] * native_scale):
         return None
-    result = np.ascontiguousarray(native[top:bottom, left:right])
+    # Integer nearest-neighbour expansion commutes with this aligned crop.
+    # Expand only the requested label tile, preserving odd crop origins exactly.
+    x0, y0 = left // native_scale, top // native_scale
+    x1, y1 = (right + native_scale - 1) // native_scale, (bottom + native_scale - 1) // native_scale
+    component = np.asarray(labels[y0:y1, x0:x1] == selected, dtype=np.uint8) * 255
+    native = cv2.resize(component, (component.shape[1] * native_scale,
+                                  component.shape[0] * native_scale),
+                        interpolation=cv2.INTER_NEAREST)
+    ox, oy = left % native_scale, top % native_scale
+    result = np.ascontiguousarray(native[oy:oy + crop_size_px, ox:ox + crop_size_px])
     if not np.any(result):
         return None
     return result
@@ -392,6 +396,20 @@ def extract_view_features(
         binary,
         (time.perf_counter_ns() - started) / 1_000_000.0,
     )
+
+
+def calibrated_area_scale(point_px, camera_matrix, distortion, pixel_to_mm_matrix):
+    """The same one-pixel finite difference, with all three points mapped together."""
+    x, y = point_px
+    points = np.asarray(((x, y), (x + 1.0, y), (x, y + 1.0)), dtype=np.float64)
+    undistorted = cv2.undistortPoints(points.reshape(-1, 1, 2), camera_matrix,
+                                    distortion, P=camera_matrix)
+    mapped = cv2.perspectiveTransform(undistorted, pixel_to_mm_matrix).reshape(3, 2)
+    dx, dy = mapped[1] - mapped[0], mapped[2] - mapped[0]
+    result = abs(float(dx[0] * dy[1] - dx[1] * dy[0]))
+    if not math.isfinite(result) or result <= 0:
+        raise ValueError("local metric area scale is invalid")
+    return result
 
 
 def local_area_scale(

@@ -1,6 +1,8 @@
 """Headless machine jobs with explicit pass-through and calibrated valve recipes."""
 from concurrent.futures import ThreadPoolExecutor
 from collections import Counter, defaultdict
+from dataclasses import asdict
+import copy
 import hashlib
 import json
 import math
@@ -18,6 +20,7 @@ from .feed import LiveFeed
 from .fastcam import CameraHTTP,ScheduledCapture
 from .manual_fastcam import ManualCamera
 from .manual_motors import ManualMotors
+from .storage import artifact_root
 
 
 class Journal:
@@ -29,12 +32,20 @@ class Journal:
             value=self.queue.get()
             try:
                 if value is None:return
-                if not self.error:self.store.append(self.job,*value)
+                if not self.error:
+                    operation,kind,data=value
+                    if operation=='status':self.store.status(self.job,data)
+                    else:self.store.append(self.job,kind,data)
             except Exception as exc:self.error=exc
             finally:self.queue.task_done()
     def put(self,kind,data):
+        self._put(('event',kind,data))
+    def status(self,data):
+        # A snapshot must not change while it waits behind numerical records.
+        self._put(('status',None,copy.deepcopy(data)))
+    def _put(self,value):
         if self.error:raise RuntimeError('Numerical journal failed') from self.error
-        try:self.queue.put((kind,data),timeout=.1)
+        try:self.queue.put(value,timeout=.1)
         except queue.Full:raise RuntimeError('Numerical journal backlog exceeded its bound')
     def flush(self):
         self.queue.join()
@@ -49,7 +60,8 @@ class Runner:
         self.commands=queue.Queue();self.state='starting';self.active=0.;self.paused=0.;self.started=time.monotonic()
         self.metrics=Counter();self.error=None;self.controller=None;self.final_sequence=None
         self.thread=threading.Thread(target=self.run,name='machine-job-'+key,daemon=True)
-        self.root=Path(config['data_root'])/key
+        self.root=Path(config.get('artifact_root',config['data_root'])).expanduser().resolve()/key
+        self.audit_root=Path(config['data_root'])/key
         self.raw_bundle=None;self.raw_report=None;self.source_stats={};self.paused_at=None;self.pause_ready=False
         self.valve_inhibit=threading.Event()
         self.valve_inhibit.set()  # Only an acknowledged start or resume admits valve plans.
@@ -108,6 +120,7 @@ class Runner:
             **({'withheld_reasons':dict(self.withheld_reasons)} if self.select_all else {}),
             'measurement_profile':self.request.get('measurement_profile'),
             'image_mode':self.request['image_mode'],'raw_bundle':self.raw_bundle,
+            'artifact_directory':str(self.root),
             'raw_recording_report':self.raw_report,
             'source_statistics':self.source_stats,'pause_drained':self.pause_ready,
             'images_location':'Jetson only; image bytes are not exported',
@@ -129,11 +142,18 @@ class Runner:
         from beanoflight.live_source import SharedMemoryRawStereoSource,FastCapLiveProducer
         from beanoflight.nozzle_map import resolve_gate_layout
         from .measurements import Measurements
-        from .shadow import enabled, ShadowMeasurements, PROVISIONAL_PROFILE
+        from .shadow import enabled, ShadowMeasurements, PROVISIONAL_PROFILE, ROI_PROFILE, PIPELINE_PROFILE
         from .reader_timing import ReaderFrame, ReaderTiming
         shadow_enabled=enabled(self.request)
         provisional=self.request.get('measurement_profile')==PROVISIONAL_PROFILE
         shadow=None
+        roi = None
+        pipeline_enabled = self.request.get('measurement_profile') == PIPELINE_PROFILE
+        clips = None
+        if self.request.get('diagnostic_clips'):
+            from .diagnostic_clips import DiagnosticClips
+            clips = DiagnosticClips(self.request['duration_seconds'],self.key)
+        roi_enabled = self.request.get('measurement_profile') in (ROI_PROFILE, PIPELINE_PROFILE)
         cv2.setNumThreads(2 if shadow_enabled else 1)
         dispatch=None
         recent_predictions={}
@@ -148,17 +168,23 @@ class Runner:
         last_right_sequence=None
         drain_boundary=None
         journal=Journal(self.store,self.key);beans={};unfinished=set();attempts=Counter();samples=defaultdict(list);timely=set()
-        self.root.mkdir(parents=True,exist_ok=True)
         live=self.request['source']=='live';paced=self.request.get('paced',True)
         last_tick=time.monotonic();drain_until=None;last_status=0;last_frame_time=None
         bundle = self.request['settings']
+        timing_lead = (self.request.get('measurement_valve_lead_ms', 5) if pipeline_enabled
+                       else bundle.get('valves', {}).get('lead_ms', 0))
         if 'speaker_settings' in self.request:
             bundle = dict(bundle, vibration_speaker=self.request['speaker_settings'])
         fps = bundle['cameras']['frame_rate_hz']
         max_wall=self.request['duration_seconds']+self.config.get('maximum_pause_seconds',600)+60
         pack=Path(self.config['calibration_pack'])
-        def emit(kind,data):journal.put(kind,data)
-        reader_timing=ReaderTiming(emit) if live and shadow_enabled else None
+        def emit(kind,data):
+            journal.put(kind,data)
+            if clips is not None:clips.event(kind,data)
+        profile_measurements = self.request.get('profile_measurements', False)
+        reader_timing=ReaderTiming(emit) if live and (shadow_enabled or profile_measurements) else None
+        runtime_timing = None
+        runtime_gc = None
         def apply_feed(transition, generation, at):
             nonlocal replay_origin
             with self.feed_lock:
@@ -239,11 +265,18 @@ class Runner:
                     else:self.metrics['image_pairs_skipped']+=1
         def collect(wait=False):
             nonlocal pending,held
+            if roi is not None:
+                roi.collect(wait)
             if pending is None or (not wait and not pending[0].done()):return
-            future,seq,deadline=pending
+            future,seq,deadline,submission=pending
             try:
                 result,reason=future.result()
                 completed_ns=time.monotonic_ns()
+                if profile_measurements and measurer.last_timing is not None:
+                    emit('measurement_profile', dict(measurer.last_timing,
+                        **submission, bean_sequence=seq,
+                        collected_monotonic_ns=completed_ns,
+                        nominal_decision_deadline_monotonic_ns=deadline))
                 if self.selective and seq not in beans:
                     early_samples[seq]=(result,reason,completed_ns)
                 else:
@@ -299,26 +332,39 @@ class Runner:
                 'decision_measurements_used':int('decision_value' in bean),'measurement_attempts':attempts[seq],
                 'measurement_status':'measured' if rows else 'missing','terminal_status':bean.get('terminal','run_ended')})
             self.metrics['finalized_beans']+=1
+            if pipeline_enabled and roi is not None:
+                roi.retire(seq)
+                timely.discard(seq)
         try:
+            if pipeline_enabled and profile_measurements:
+                from .runtime_timing import RuntimeTiming
+                runtime_timing = RuntimeTiming(emit)
+            artifact_root(self.config)
+            self.root.mkdir(parents=True,exist_ok=True)
+            self.audit_root.mkdir(parents=True,exist_ok=True)
             # Pinned configuration is copied into the run before opening devices.
             (self.root/'request.json').write_text(encode(self.request))
             from .provenance import tree_hashes, file_hash
             code=tree_hashes(Path(__file__).parent)
             code.update({name:file_hash(Path(__file__).parent.parent/name) for name in (
-                'statistics_features.py','source.py','live_source.py','analysis.py','tracking.py','calibration.py','live_clock.py')})
+                'statistics_features.py','source.py','live_source.py','analysis.py','tracking.py','prediction.py','detection.py','calibration.py','live_clock.py')})
+            if pipeline_enabled:
+                native = Path(__file__).resolve().parents[4]/'BeanoFastCap/native'
+                code.update({'fastcap/'+name:file_hash(native/name) for name in ('fastcap_capture.cpp','fastcap-capture')})
             emit('software',{'files':code,'opencv_version':cv2.__version__})
             emit('manifest',{'schema':'beano-machine-job/v1','request':self.request,
                 'source_kind':'live' if live else 'archived_raw_replay','software':self.request.get('recipe','all_pass_through'),
                 'clock':'hardware counter with refreshed host mapping' if live else 'recorded timestamps; replay timing is not live timing',
                 'measurement_kernel':self.request.get('measurement_profile','beanoflight.statistics_features'),
                 'volume':'unmeasured' if shadow_enabled else 'apparent rotational ellipsoid proxy, not weighed mass',
-                'nominal_decision_deadline':{'lead_ms':bundle.get('valves',{}).get('lead_ms',0),'notice_ms':4},
+                'nominal_decision_deadline':{'lead_ms':timing_lead,'notice_ms':4},
+                'diagnostic_clips':bool(clips),
                 'images_exported':False,'started_at':utc()})
-            if shutil.disk_usage(self.root).free<2*1024**3:raise RuntimeError('Less than 2 GiB free on machine')
+            if min(shutil.disk_usage(p).free for p in (self.root,self.audit_root))<2*1024**3:raise RuntimeError('Less than 2 GiB free on machine or recording storage')
             if self.selective:
                 from .selection import ValveDispatch,validate
                 validate(self.request)
-                dispatch=ValveDispatch(self.root,lambda:self.state=='running' and not self.ending.is_set() and not self.valve_inhibit.is_set()
+                dispatch=ValveDispatch(self.audit_root,lambda:self.state=='running' and not self.ending.is_set() and not self.valve_inhibit.is_set()
                                        and self.controller.owned and not self.controller.error,emit,lock=self.valve_lock)
             if live:
                 if self.emergency.is_set():raise RuntimeError('Immediate Stop all requested')
@@ -358,7 +404,8 @@ class Runner:
                 paths={c:Path('/dev/shm')/('beano-job-'+self.key+'-'+c+'.raw') for c in ('CamL','CamR')}
                 producer=FastCapLiveProducer(pack,self.root/'raw',paths,duration_seconds=max_wall,frame_rate_hz=fps,
                     controller_url=self.config['controller_url'].rstrip('/')+'/api/state',test_override=True,
-                    record_raw=self.request['image_mode']=='raw',event_callback=capture_event)
+                    record_raw=self.request['image_mode']=='raw',event_callback=capture_event,
+                    capture_timing=pipeline_enabled)
                 producer.start();producer.clock_snapshot()
                 source=SharedMemoryRawStereoSource(pack,paths,frame_count=math.ceil(max_wall*fps),fps=fps,
                     clock_source_timestamp_ns=producer.clock_source_timestamp_ns,clock_monotonic_ns=producer.clock_monotonic_ns,
@@ -377,16 +424,55 @@ class Runner:
             if self.selective:
                 from ..valve_channels import validate_wired_layout
                 validate_wired_layout(layout)
-            engine=AnalysisEngine(calibration,RawGreenDetector(DetectorSettings().updated(close_kernel=3),
-                retain_component_geometry=provisional),background,
+            from beanoflight.tracking import TrackerSettings
+            continuity = pipeline_enabled and self.request.get('tracking_continuity', True)
+            threshold = self.request.get('detection_threshold', 18 if live else 22) if pipeline_enabled else 22
+            engine=AnalysisEngine(calibration,RawGreenDetector(DetectorSettings().updated(close_kernel=3,threshold=threshold),
+                retain_component_geometry=provisional or roi_enabled,collect_continuations=continuity),background,
+                tracker_settings=TrackerSettings(continuity_checks=continuity),
                 gate_layout=layout,positions_mapper=lambda p:calibration.pixels_to_mm(source.undistort_points(p)))
             engine.tracker.run_id=self.key
-            if shadow_enabled:
+            if clips is not None:
+                clips.configure(source,background,engine.detector.settings)
+                clips.context_metadata['tracker_settings'] = asdict(engine.tracker_settings)
+            if pipeline_enabled:
+                # Keep both cameras' masks consistent with this job's tuned
+                # threshold, including the isolated numerical worker copies.
+                source._stereo_refinement_threshold = threshold
+                source._stereo_close_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3))
+                source._measurement_detector_settings = engine.detector.settings
+                source._measurement_profile_runtime = profile_measurements
+                source._measurement_camr_fallback_threshold = self.request.get('camr_fallback_threshold', 10 if live and threshold > 10 else None)
+                if clips is not None:
+                    clips.context_metadata['camr_fallback_threshold'] = source._measurement_camr_fallback_threshold
+                emit('detection_settings', {'detector':asdict(engine.detector.settings),
+                    'tracker':asdict(engine.tracker_settings),'continuation_candidates':continuity,
+                    'right_localizer_close_kernel':3,
+                    'camr_fallback_threshold':source._measurement_camr_fallback_threshold})
+                from .pipeline_measurements import PipelineMonitor
+                engine_path = (Path(__file__).resolve().parents[3]/'artifacts/inference-comparison-20261229/mock-stereo-resnet18-fp16.engine'
+                               if self.request.get('mock_inference') else None)
+                roi = PipelineMonitor(source,engine.detector,calibration,samples,attempts,self.metrics,
+                    accept_measurement,emit,timing_lead+4,profile=profile_measurements,
+                    workers=self.request.get('measurement_workers',2),classifier_path=engine_path,
+                    worker_backend=self.request.get('measurement_worker_backend','process'))
+            elif roi_enabled:
+                from .roi_measurements import ROIMonitor
+                roi = ROIMonitor(source,engine.detector,calibration,samples,attempts,self.metrics,
+                                 accept_measurement,emit,bundle.get('valves',{}).get('lead_ms',0)+4,
+                                 profile=profile_measurements)
+            elif shadow_enabled:
                 shadow=ShadowMeasurements(source,engine.detector,calibration,workers,bundle['valves']['lead_ms']+4,self.metrics,emit,engine=engine if provisional else None)
-            else:measurer=Measurements(source,background,calibration)
+            else:
+                measurer=Measurements(source,background,calibration)
+                measurer.profile=profile_measurements
             emit('calibration',{'homography_sha256':hashlib.sha256(Path(homography).read_bytes()).hexdigest(),
                 'nozzle_layout':layout.to_dict(),'pipeline':source.pipeline_metadata,
                 'settings_sha256':self.request['settings_sha256']})
+            if pipeline_enabled and self.request.get('runtime_gc_freeze', live):
+                from .runtime_gc import RuntimeGC
+                runtime_gc = RuntimeGC(emit)
+                runtime_gc.prepare()  # Warm workers ready; feeding still off.
             # The live source reserves frame zero explicitly after its empty
             # background is ready. Do this before any feeder start or resume.
             if live:source.prime()
@@ -461,7 +547,8 @@ class Runner:
                 image_futures=remaining
                 for seq in tuple(unfinished):
                     b=beans[seq]
-                    if b.get('terminal') and not b.get('finalized') and (pending is None or pending[1]!=seq) and not waiting_for_valve(b):
+                    if (b.get('terminal') and not b.get('finalized') and (pending is None or pending[1]!=seq)
+                            and (roi is None or not roi.has_pending(seq)) and not waiting_for_valve(b)):
                         recent=recent_predictions.get(seq)
                         if recent and b.get('decision')=='selected' and not b.get('sent') and self.state=='running' and time.monotonic_ns()-recent[3]<=30_000_000:
                             continue
@@ -477,16 +564,21 @@ class Runner:
                     break
                 if self.state=='paused' and desired=='paused' and self.paused_at and tick-self.paused_at>=2:
                     with self.feed_lock:
-                        self.pause_ready=(pending is None and not unfinished and self.commands.empty()
+                        self.pause_ready=(pending is None and (roi is None or not roi.pending)
+                                          and not unfinished and self.commands.empty()
                                           and not self.ending.is_set())
                     if self.pause_ready:journal.flush()
                 status_write_ns=0
                 if tick-last_status>=1:
                     self.source_stats=source.stereo_statistics()
                     if reader_timing:write_started=time.monotonic_ns()
-                    self.metrics['pending_measurements']=int(pending is not None);self.persist();last_status=tick
+                    self.metrics['pending_measurements']=len(roi.pending) if roi is not None else int(pending is not None)
+                    # SQLite commits can wait tens of milliseconds for the event
+                    # writer. Keep them off the camera loop, ordered in its queue.
+                    journal.status(self.status());last_status=tick
                     if reader_timing:status_write_ns=time.monotonic_ns()-write_started
-                    if shutil.disk_usage(self.root).free<1024**3:raise RuntimeError('Machine storage reserve reached')
+                    artifact_root(self.config)
+                    if min(shutil.disk_usage(p).free for p in (self.root,self.audit_root))<1024**3:raise RuntimeError('Machine or recording storage reserve reached')
                 if not live and self.state=='paused':time.sleep(.02);continue
                 if not live and paced:
                     due=replay_origin+(source.timestamp_ns(index)-source_origin)/1e9
@@ -495,7 +587,19 @@ class Runner:
                 frame=source.frame(index);received_ns=time.monotonic_ns();timestamp=source.timestamp_ns(index)
                 if live:last_right_sequence=getattr(frame,'right_frame_index',None)
                 try:
+                    if runtime_timing:
+                        engine_runqueue_ns = runtime_timing.runqueue_ns()
+                        engine_started_ns = time.monotonic_ns()
+                        engine_cpu_ns = time.thread_time_ns()
                     analysis=engine.process(frame,index,timestamp);tracked_ns=time.monotonic_ns();self.metrics['frames_processed']+=1
+                    if runtime_timing:
+                        runtime_timing.processed(analysis, engine_started_ns, tracked_ns,
+                            (time.thread_time_ns()-engine_cpu_ns)/1e6, self.state,
+                            runtime_timing.runqueue_delta_ms(engine_runqueue_ns))
+                    if continuity:
+                        self.metrics['continuation_observations'] = self.metrics.get('continuation_observations',0) + len(engine.tracker.last_continuations)
+                        self.metrics['ambiguous_associations'] = self.metrics.get('ambiguous_associations',0) + sum(
+                            r.reason == 'ambiguous track association' for r in analysis.rejections)
                     predictions={p.bean_ref.sequence:p for p in analysis.predictions}
                     observations=[]
                     for track in analysis.tracks:
@@ -510,9 +614,12 @@ class Runner:
                             'predicted_crossing_x_std_mm':prediction.x_std_mm if prediction else None,
                             'predicted_crossing_time_std_ms':prediction.time_std_ms if prediction else None})
                     if observations:emit('observations',{'frame_index':index,'timestamp_ns':timestamp,'tracks':observations})
+                    if clips is not None:
+                        clips.observe(frame,timestamp,engine.detector.component_labels,analysis.detections,observations)
                     if live:
                         clock=producer.clock_snapshot();producer.drain_events()
                         source_host=clock.source_to_monotonic_ns(timestamp)
+                        if pipeline_enabled:source.record_capture_timing(clock.source_to_monotonic_ns)
                         self.metrics['last_frame_age_ms']=round((time.monotonic_ns()-source_host)/1e6,3)
                     else:source_host=round((replay_origin+(timestamp-source_origin)/1e9)*1e9) if paced else time.monotonic_ns()
                     candidates=[]
@@ -537,6 +644,10 @@ class Runner:
                     if shadow is not None:
                         to_host=clock.source_to_monotonic_ns if live else lambda ns:source_host+(ns-timestamp)
                         shadow.observe(frame,analysis,predictions,beans,timestamp,source_host,received_ns,tracked_ns,to_host)
+                        candidates=[]
+                    if roi is not None:
+                        to_host=clock.source_to_monotonic_ns if live else lambda ns:source_host+(ns-timestamp)
+                        roi.observe(frame,analysis,predictions,beans,timestamp,source_host,received_ns,tracked_ns,to_host)
                         candidates=[]
                     if dispatch is not None:
                         from .selection import plan_for
@@ -599,7 +710,11 @@ class Runner:
                         seq=t.bean_ref.sequence;attempts[seq]+=1;p=predictions.get(seq)
                         crossing_host=(clock.source_to_monotonic_ns(p.crossing_timestamp_ns) if live else source_host+p.crossing_timestamp_ns-timestamp) if p else None
                         deadline=crossing_host-round((bundle.get('valves',{}).get('lead_ms',0)+4)*1e6) if p else None
-                        held=frame;pending=(workers.submit(measurer.measure,frame,t.history[-1].detection.centroid_px,index,timestamp),seq,deadline)
+                        submission = {'capture_monotonic_ns':source_host,
+                            'frame_ready_monotonic_ns':received_ns,
+                            'tracked_monotonic_ns':tracked_ns,
+                            'submitted_monotonic_ns':time.monotonic_ns()} if profile_measurements else None
+                        held=frame;pending=(workers.submit(measurer.measure,frame,t.history[-1].detection.centroid_px,index,timestamp),seq,deadline,submission)
                         self.metrics['pending_measurements']=1
                         self.metrics['measurement_attempts']+=1
                         self.metrics['opportunities_skipped_busy']+=max(0,len(candidates)-1)
@@ -621,7 +736,8 @@ class Runner:
                     for reply in feed.replies(index,last_right_sequence):
                         if reply.outcome=='failed':raise RuntimeError(f'Feed {reply.transition} failed: {reply.error}')
                 self.controller.watch_progress=False
-            self.state='draining';self.persist();collect(True)
+            self.state='draining';journal.status(self.status());collect(True)
+            if pipeline_enabled and roi is not None:roi.finish()
             if dispatch:
                 until=time.monotonic()+1.2
                 while any(waiting_for_valve(b) for b in beans.values()) and time.monotonic()<until:
@@ -672,12 +788,18 @@ class Runner:
             if self.manual_fastcam:self.manual_fastcam.request_stop()
             workers.shutdown(wait=True);images.shutdown(wait=True)
             if measurer:measurer.close()
+            if roi:
+                try:roi.close()
+                except Exception as exc:self.error=self.error or f'Measurement cleanup: {exc}'
             if producer:
                 try:
                     producer.close()
                     if self.request['image_mode']=='raw' and not self.raw_bundle:raise RuntimeError('RAW recording did not finalize successfully')
                 except Exception as exc:self.error=self.error or str(exc)
             if source:
+                if pipeline_enabled and hasattr(source, 'capture_timing_report'):
+                    try:emit('capture_timing_summary', source.capture_timing_report())
+                    except Exception as exc:self.error=self.error or f'Capture timing report: {exc}'
                 try:source.close()
                 except Exception as exc:self.error=self.error or str(exc)
             if self.fastcam:
@@ -690,7 +812,25 @@ class Runner:
                 try:
                     with self.valve_lock:self.controller.close()
                 except Exception as exc:self.error=self.error or str(exc)
+            if runtime_gc:
+                try:runtime_gc.close()
+                except Exception as exc:self.error=self.error or f'Runtime GC cleanup: {exc}'
+            if clips is not None:
+                try:
+                    if live and self.controller:
+                        stopped=self.controller.state()
+                        if any(stopped[k]['enabled'] for k in ('triggers','strobe','conveyor','vibration_motor','speaker')):
+                            raise RuntimeError('Outputs are not confirmed stopped; deferring diagnostic image writes')
+                    evidence=clips.save_after_stop(self.root/'diagnostic-clips')
+                    self.metrics['diagnostic_frame_pairs_saved']=evidence['frame_pairs_saved']
+                    self.metrics['diagnostic_clips_saved']=evidence['clips_saved']
+                    emit('diagnostic_clips_saved',evidence)
+                except Exception as exc:
+                    self.error=self.error or f'Diagnostic evidence save: {exc}'
             if self.emergency.is_set():self.error=self.error or 'Immediate Stop all requested'
+            if runtime_timing:
+                try:runtime_timing.close()
+                except Exception as exc:self.error=self.error or f'Runtime timing cleanup: {exc}'
             self.state='failed' if self.error else 'completed'
             self.metrics.setdefault('measurements_used_for_decisions',0)
             self.metrics['beans_without_measurements']=self.metrics['tracked_beans']-self.metrics['beans_with_colour']
@@ -698,4 +838,7 @@ class Runner:
                 journal.flush();self.final_sequence=self.store.append(self.key,self.state,self.status())
             except Exception as exc:self.state='failed';self.error=self.error or str(exc)
             journal.close();self.persist()
-            (self.root/'result.json').write_text(encode(self.status()))
+            try:(self.root/'result.json').write_text(encode(self.status()))
+            except OSError as exc:
+                self.state='failed';self.error=self.error or f'Cannot save recording result: {exc}'
+                self.final_sequence=self.store.append(self.key,'failed',self.status());self.persist()

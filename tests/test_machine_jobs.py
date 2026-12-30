@@ -115,6 +115,53 @@ def test_journal_failure_is_explicit_and_not_silently_dropped(tmp_path,monkeypat
     j.close()
 
 
+def test_status_commit_does_not_block_reader_and_preserves_snapshot_order():
+    entered=threading.Event();release=threading.Event();written=[]
+    class SlowStore:
+        def append(self,job,kind,data):written.append((kind,data))
+        def status(self,job,data):
+            entered.set()
+            assert release.wait(2)
+            written.append(('status',data))
+    journal=Journal(SlowStore(),'job')
+    snapshot={'state':'running','metrics':{'measurements':1}}
+    try:
+        journal.put('measurement',{'ordinal':1})
+        journal.status(snapshot)
+        assert entered.wait(1)
+        # Returning here while the database is blocked is the reader guarantee.
+        snapshot['metrics']['measurements']=99
+        journal.put('measurement',{'ordinal':2})
+        journal.status({'state':'draining'})
+        release.set();journal.flush()
+        assert written==[
+            ('measurement',{'ordinal':1}),
+            ('status',{'state':'running','metrics':{'measurements':1}}),
+            ('measurement',{'ordinal':2}),('status',{'state':'draining'})]
+    finally:
+        release.set();journal.close()
+
+
+def test_queued_status_cannot_overwrite_final_job_state(tmp_path):
+    store=Store(tmp_path/'journal.db');store.create('job',{})
+    journal=Journal(store,'job')
+    journal.status({'state':'running'});journal.status({'state':'draining'})
+    journal.flush();journal.close()
+    store.status('job',{'state':'completed','final_sequence':1})
+    assert store.job('job')['state']=='completed'
+
+
+def test_status_write_failure_reaches_reader_and_flush():
+    class BrokenStore:
+        def status(self,*args):raise OSError('status disk failure')
+    journal=Journal(BrokenStore(),'job')
+    try:
+        journal.status({'state':'running'})
+        with pytest.raises(RuntimeError,match='journal failed'):journal.flush()
+        with pytest.raises(RuntimeError,match='journal failed'):journal.put('measurement',{})
+    finally:journal.close()
+
+
 def test_restart_recovers_measured_active_beans(tmp_path):
     s=Store(tmp_path/'j.db');s.create('job',{})
     s.append('job','tracked',{'bean_sequence':42,'ordinal':0})

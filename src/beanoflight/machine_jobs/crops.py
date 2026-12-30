@@ -6,7 +6,7 @@ MAX_CROP_BYTES=4*1024*1024
 PNG_SIGNATURE=b'\x89PNG\r\n\x1a\n'
 
 
-def read_crop(store, root, key, sequence, camera):
+def read_crop(store, root, key, sequence, camera, *, artifact_root=None):
     if str(uuid.UUID(key))!=key or type(sequence) is not int or not 1<=sequence<=2**63-1 or camera not in {'CamL','CamR'}:
         raise ValueError('Invalid saved crop identity')
     job=store.job(key)
@@ -21,8 +21,11 @@ def read_crop(store, root, key, sequence, camera):
         raise KeyError('Invalid saved crop record')
     relative=f'stereo/{bean}/{frame:08d}-{camera}.png'
     if relative not in data.get('paths',[]):raise KeyError('This camera crop was not saved')
-    base=Path(root).resolve();folder=(base/key).resolve();path=(folder/relative).resolve()
-    if not folder.is_relative_to(base) or not path.is_relative_to(folder):raise KeyError('Saved crop unavailable')
+    bases=[Path(root).resolve()]
+    if artifact_root is not None:bases.append(Path(artifact_root).resolve())
+    folder=Path(job.get('artifact_directory') or bases[0]/key).resolve()
+    path=(folder/relative).resolve()
+    if not any(folder==base/key for base in bases) or not path.is_relative_to(folder):raise KeyError('Saved crop unavailable')
     try:
         with path.open('rb') as image:body=image.read(MAX_CROP_BYTES+1)
     except OSError:raise KeyError('Saved crop unavailable') from None

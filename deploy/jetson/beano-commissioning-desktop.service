@@ -1,0 +1,15 @@
+[Unit]
+Description=Beano virtual desktop and camera-tool launcher
+PartOf=beano-commissioning.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Beano/BeanoFlight
+RuntimeDirectory=beano-commissioning
+RuntimeDirectoryMode=0700
+Environment=DISPLAY=:7
+Environment=XAUTHORITY=%t/beano-commissioning/Xauthority
+ExecStart=/usr/bin/python3 %h/Beano/BeanoFlight/deploy/jetson/commissioning_desktop.py desktop
+UMask=0077
+KillMode=control-group
+TimeoutStopSec=20

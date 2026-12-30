@@ -6,8 +6,6 @@ import json
 import math
 from dataclasses import asdict, dataclass
 
-import numpy as np
-
 from .models import (
     CrossingPrediction,
     Gate,
@@ -15,6 +13,13 @@ from .models import (
     TrackSnapshot,
     TrackStatus,
 )
+
+
+def _axis_variance(covariance, position, velocity, dt):
+    """Evaluate [1, dt] P [1, dt]^T without allocating tiny BLAS operands."""
+    return (covariance[position][position]
+            + dt * (covariance[position][velocity] + covariance[velocity][position])
+            + dt * dt * covariance[velocity][velocity])
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,14 +98,12 @@ class TrajectoryPredictor:
         if dt is None:
             return None
         x_mean = x + vx * dt
-        covariance = np.asarray(track.covariance, dtype=np.float64)
-        horizontal = np.asarray((1.0, 0.0, dt, 0.0))
-        x_variance = float(horizontal @ covariance @ horizontal.T)
+        covariance = track.covariance
+        x_variance = _axis_variance(covariance, 0, 2, dt)
         x_variance += (0.5 * dt * dt * self.process_acceleration_sigma_mm_s2) ** 2
         x_std = math.sqrt(max(x_variance, 0.05**2))
 
-        vertical = np.asarray((0.0, 1.0, 0.0, dt))
-        y_variance = float(vertical @ covariance @ vertical.T)
+        y_variance = _axis_variance(covariance, 1, 3, dt)
         y_variance += (0.5 * dt * dt * self.process_acceleration_sigma_mm_s2) ** 2
         crossing_speed = max(abs(vy + self.gravity_mm_s2 * dt), 1.0)
         time_std_ms = 1_000.0 * math.sqrt(max(y_variance, 0.0)) / crossing_speed
@@ -138,7 +141,7 @@ class TrajectoryPredictor:
 
     def _predict_measured(self, track: TrackSnapshot) -> CrossingPrediction | None:
         x, y, vx, vy = track.state
-        covariance = np.asarray(track.covariance, dtype=np.float64)
+        covariance = track.covariance
         probabilities = []
         for gate in self.layout.gates:
             dt = _crossing_time(y, vy, gate.line_y_mm, self.gravity_mm_s2)
@@ -146,18 +149,16 @@ class TrajectoryPredictor:
             if gate.line_y_mm <= y or dt is None:
                 probabilities.append(GateProbability(gate, 0.0))
                 continue
-            horizontal = np.asarray((1.0, 0.0, dt, 0.0))
-            vertical = np.asarray((0.0, 1.0, 0.0, dt))
             process = (0.5 * dt * dt * self.process_acceleration_sigma_mm_s2) ** 2
             mean = x + vx * dt
             std = math.sqrt(
-                max(float(horizontal @ covariance @ horizontal.T) + process, 0.05**2)
+                max(_axis_variance(covariance, 0, 2, dt) + process, 0.05**2)
             )
             speed = max(abs(vy + self.gravity_mm_s2 * dt), 1.0)
             time_std = (
                 1000
                 * math.sqrt(
-                    max(float(vertical @ covariance @ vertical.T) + process, 0.0)
+                    max(_axis_variance(covariance, 1, 3, dt) + process, 0.0)
                 )
                 / speed
             )

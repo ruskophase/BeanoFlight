@@ -11,13 +11,20 @@ from .provisional import second_position
 
 PROFILE = "stereo_decision_shadow_v1"
 PROVISIONAL_PROFILE = "stereo_provisional_v2"
+ROI_PROFILE = "stereo_full_roi_v1"
+PIPELINE_PROFILE = "stereo_pipeline_v2"
 
 
 def enabled(request):
+    if {'mock_inference_batching','pipeline_cpu_partition','measurement_worker_nice'}.intersection(request):
+        raise ValueError('Experimental batching, CPU placement and priority overrides are not supported by this build')
+    options = {'measurement_workers', 'measurement_valve_lead_ms', 'mock_inference', 'measurement_worker_backend', 'diagnostic_clips', 'detection_threshold', 'tracking_continuity', 'camr_fallback_threshold', 'runtime_gc_freeze'}
+    if options.intersection(request) and request.get('measurement_profile') != PIPELINE_PROFILE:
+        raise ValueError('Pipeline options require the All Pass-through pipeline profile')
     if "measurement_profile" not in request:
         return False
     if (
-        request["measurement_profile"] not in (PROFILE, PROVISIONAL_PROFILE)
+        request["measurement_profile"] not in (PROFILE, PROVISIONAL_PROFILE, ROI_PROFILE, PIPELINE_PROFILE)
         or request.get("recipe") != "all_pass_through"
         or request.get("image_mode") != "none"
         or request.get("fastcam") is not None
@@ -26,7 +33,29 @@ def enabled(request):
         raise ValueError(
             "Stereo shadow timing requires All Pass-through with image saving and FastCam disabled"
         )
-    return True
+    if request['measurement_profile'] == PIPELINE_PROFILE:
+        if request.get('measurement_worker_backend', 'process') not in ('thread','process'):
+            raise ValueError('Unknown numerical worker backend')
+        if type(request.get('measurement_workers', 2)) is not int or request.get('measurement_workers', 2) not in (1, 2, 3):
+            raise ValueError('Choose one, two or three measurement workers')
+        lead = request.get('measurement_valve_lead_ms', 5)
+        if type(lead) not in (int, float) or not math.isfinite(lead) or not 0 <= lead <= 50:
+            raise ValueError('Diagnostic valve lead must be 0–50 ms')
+        if type(request.get('mock_inference', False)) is not bool:
+            raise ValueError('Mock inference must be a boolean')
+        if type(request.get('diagnostic_clips', False)) is not bool:
+            raise ValueError('Diagnostic clips must be a boolean')
+        if type(request.get('tracking_continuity', True)) is not bool:
+            raise ValueError('Tracking continuity must be a boolean')
+        if type(request.get('runtime_gc_freeze', request.get('source')=='live')) is not bool:
+            raise ValueError('Runtime GC freeze must be a boolean')
+        threshold = request.get('detection_threshold', 18 if request.get('source') == 'live' else 22)
+        if type(threshold) is not int or not 1 <= threshold <= 255:
+            raise ValueError('Detection threshold must be an integer from 1 to 255')
+        fallback = request.get('camr_fallback_threshold', 10 if request.get('source') == 'live' and threshold > 10 else None)
+        if fallback is not None and (type(fallback) is not int or not 1 <= fallback < threshold):
+            raise ValueError('CamR fallback threshold must be null or a positive integer below the main threshold')
+    return request['measurement_profile'] not in (ROI_PROFILE, PIPELINE_PROFILE)
 
 
 @dataclass

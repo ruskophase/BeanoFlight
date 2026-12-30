@@ -1,0 +1,83 @@
+{
+  "job_id": "d24af595-a01b-4547-ab2e-0c73424886b7",
+  "full_gc_before_feeding_ms": 16.563125,
+  "full_gc_after_feeding_ms": 22.177487,
+  "full_gc_during_feeding": 0,
+  "gc_pauses_at_least_2ms_during_feeding": 0,
+  "garbage_collector_policy_changed": false,
+  "runtime_timing": {
+    "frames": 28964,
+    "gc_generation_0": 73,
+    "gc_generation_1": 6,
+    "gc_generation_2": 2,
+    "gc_longest_ms": 22.177487,
+    "scheduler_accounting_enabled": 0,
+    "slow_details": 41,
+    "slow_frames": 41
+  },
+  "retention": {
+    "pipeline_retained_tracks": 0,
+    "pipeline_retained_tracks_peak": 6,
+    "pipeline_retired_tracks": 5623
+  },
+  "reader_stalls": {
+    "count": 41,
+    "maximum_ms": 17.927652
+  },
+  "source_statistics": {
+    "background_samples": 15,
+    "caml_green_lookup": "opencv",
+    "dual_green_fallbacks": 0,
+    "enabled": true,
+    "failure_counts": {},
+    "failure_examples": [],
+    "localizer": "single-green contour boxes with dual-green fallback",
+    "maximum_pair_skew_us": 1.0,
+    "pairs_delivered": 28964,
+    "sequence_drops": {
+      "CamL": 2,
+      "CamR": 2
+    },
+    "transport": "FastCap shared-memory latest-frame v2",
+    "unmatched_frames": {
+      "CamL": 1,
+      "CamR": 0
+    }
+  },
+  "crowded_tracks": 368,
+  "crowded_misses": 36,
+  "total_misses": 43,
+  "diagnostic_clips": {
+    "memory_limit_bytes": 805306368,
+    "peak_retained_bytes": 687676928,
+    "selection_counts": {
+      "sample": 3,
+      "camr_recovery": 3,
+      "incomplete": 1,
+      "late": 4
+    },
+    "skipped": {
+      "memory_budget:capture_gap": 2,
+      "memory_budget:camr_recovery": 19,
+      "memory_budget:late": 31,
+      "category_or_clip_limit:sample": 21,
+      "memory_budget:incomplete": 1,
+      "sample_spacing:camr_recovery": 1,
+      "sample_spacing:late": 6,
+      "category_or_clip_limit:camr_recovery": 1
+    },
+    "frame_bytes_written": 482426368,
+    "saved_after_outputs_stopped": true,
+    "capture_overhead_ms": {
+      "mean": 0.13325570487501728,
+      "p95": 0.15766785,
+      "p99": 0.179525,
+      "max": 3.914562
+    }
+  },
+  "notes": [
+    "GC detail threshold is 2ms; smaller young-generation collections still occurred.",
+    "Crowding means at least four observed tracks in one of a bean's first three observed frames; association does not establish a sole cause.",
+    "Resident memory includes sampled bounded diagnostic RAW frames, not only GC-tracked Python objects."
+  ]
+}

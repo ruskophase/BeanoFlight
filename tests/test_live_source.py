@@ -199,8 +199,26 @@ class LiveSourceTests(unittest.TestCase):
                 self.assertEqual(first.detection_gray.shape, (3, 4))
                 self.assertEqual(first.right_timestamp_ns - source.timestamp_ns(0), 1_000)
                 self.assertGreater(source.timestamp_ns(1), source.timestamp_ns(0))
-                source.release_frame(first)
+                # A worker snapshot must not release the reader's ownership.
+                discarded_snapshot = first.detached()
+                source.release_frame(discarded_snapshot)
+                self.assertEqual(set(source._stereo_pairs), {0, 1})
+                snapshot = first.detached()
+                saved_pair = source._stereo_pairs[0]
+                expected_mosaic = first.mosaic.copy()
+                expected_right = first.right_mosaic.copy()
+                # Readers can hold more than one frame and release out of order.
                 source.release_frame(second)
+                self.assertEqual(set(source._stereo_pairs), {0})
+                source.release_frame(first)
+                source.release_frame(first)
+                self.assertFalse(source._stereo_pairs)
+                self.assertFalse(source._active)
+                np.testing.assert_array_equal(snapshot.mosaic, expected_mosaic)
+                np.testing.assert_array_equal(snapshot.right_mosaic, expected_right)
+                self.assertEqual(snapshot.right_timestamp_ns, saved_pair.right_timestamp_ns)
+                self.assertEqual(source.timestamp_ns(0), saved_pair.left_timestamp_ns)
+                snapshot.close()
                 statistics = source.stereo_statistics()
                 expected = (
                     "opencv" if fast_green and _supports_green_lut(source._stored_detection_lut)
@@ -209,6 +227,12 @@ class LiveSourceTests(unittest.TestCase):
                 self.assertEqual(statistics["caml_green_lookup"], expected)
                 self.assertEqual(statistics["pairs_delivered"], 2)
                 self.assertEqual(statistics["maximum_pair_skew_us"], 1.0)
+                source.frame(2)
+                self.assertEqual(set(source._stereo_pairs), {2})
+                source.close()
+                self.assertFalse(source._stereo_pairs)
+                self.assertFalse(source._active)
+                self.assertEqual(source.stereo_statistics()["pairs_delivered"], 3)
             finally:
                 if source is not None:
                     source.close()

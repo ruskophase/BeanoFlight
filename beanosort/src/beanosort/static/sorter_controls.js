@@ -157,7 +157,7 @@ async function loadCandidateSettings() {
   }
   let path = "/static/candidate-settings.json";
   if (firmware.endsWith("-s2")) path = "/static/candidate-settings-s2.json";
-  if (state.device?.speaker_sorter) path = "/static/candidate-settings-s3-speaker-v10.json";
+  if (state.device?.speaker_sorter) path = "/static/candidate-settings-s3-speaker-v11.json";
   const preset = await api(path);
   const values = {
     "#trigger-frequency": preset.cameras.frame_rate_hz,
@@ -242,8 +242,8 @@ function toast(message, kind = "info") {
 }
 
 async function api(path, options = {}, quiet = false) {
-  const url = path === "/static/candidate-settings-s3-speaker-v10.json"
-    ? "/static/sorter_candidate_settings_speaker_v10.json" : path === "/static/candidate-settings.json"
+  const url = path === "/static/candidate-settings-s3-speaker-v11.json"
+    ? "/static/sorter_candidate_settings_speaker_v11.json" : path === "/static/candidate-settings.json"
     ? "/static/sorter_candidate_settings.json" : path === "/static/candidate-settings-s2.json"
       ? "/static/sorter_candidate_settings_s2.json" : "/sorter-controls" + path;
   const response = await fetch(url, {
@@ -301,9 +301,9 @@ function updateState(next) {
   $("#candidate-feed").textContent = s2 ? "4 kHz · 38% duty · conveyor 20 steps/s reverse" : "Tray 2.15 g RMS · 22% at 1,500 Hz (19–27%) · conveyor forward at 60 steps/s · LiDAR 85 mm (P 5, I 1)";
   $("#load-candidate-settings").textContent = s2 ? "Load Candidate 3" : "Load Candidate 7";
   if (state.device?.speaker_sorter) {
-    $("#candidate-title").textContent = "Candidate 10 · Vibration speaker";
+    $("#candidate-title").textContent = "Candidate 11 · 60 Hz / seven valves";
     $("#candidate-feed").textContent = "37 Hz · 8% fixed drive · peak RMS search every 5 s · conveyor forward at 60 steps/s";
-    $("#load-candidate-settings").textContent = "Load Candidate 10";
+    $("#load-candidate-settings").textContent = "Load Candidate 11";
   }
   const options = $("#vibration-direction").options;
   options[0].textContent = s3 ? "CCW from behind (CH4)" : "Clockwise";

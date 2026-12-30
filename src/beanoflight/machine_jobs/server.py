@@ -16,6 +16,7 @@ from .controller import enable_heartbeat_traces
 from . import LIVE_CUTOFF, SELECT_ALL, VALVE_RECIPES
 from .provenance import configuration
 from .crops import read_crop
+from .storage import artifact_root
 from .fastcam import defaults as fastcam_defaults,sorter_bundle_180,validate as validate_fastcam
 from .manual_fastcam import validate_request as validate_manual_fastcam
 from .manual_motors import validate as validate_motor_settings, validate_speaker_profile
@@ -28,7 +29,7 @@ class Manager:
         self.lockfile=manager_locks(self.root)
         self.store=Store(self.root/'journal.sqlite');self.store.recover();self.lock=threading.Lock();self.runners={}
     def catalog(self):
-        from .shadow import PROFILE, PROVISIONAL_PROFILE
+        from .shadow import PROFILE, PROVISIONAL_PROFILE, ROI_PROFILE, PIPELINE_PROFILE
         bundles={}
         for path in self.config.get('settings_files',[self.config['settings_file']]):
             b=json.loads(Path(path).read_text());key=fingerprint(b)
@@ -45,7 +46,7 @@ class Manager:
             'settings':list(bundles.values()),
             'sources':[{'id':'live','name':'Live cameras','physical':True}]+[
                 {'id':k,'name':v['name'],'physical':False} for k,v in self.config.get('recordings',{}).items()],
-            'measurement_profiles':[PROFILE, PROVISIONAL_PROFILE],
+            'measurement_profiles':[PROFILE, PROVISIONAL_PROFILE, ROI_PROFILE, PIPELINE_PROFILE],
             'maximum_pause_seconds':self.config.get('maximum_pause_seconds',600),
             'maximum_duration_seconds':1800,'images_over_network':True,
             'crop_delivery':'committed stereo PNGs on demand, terminal jobs only; no RAW download',
@@ -68,6 +69,10 @@ class Manager:
             if request.get('image_mode') not in {'raw','stereo','none'}:raise ValueError('Choose an image mode')
             from .shadow import enabled as shadow_enabled
             shadow_enabled(request)
+            if type(request.get('profile_measurements', False)) is not bool:
+                raise ValueError('Measurement profiling must be a boolean')
+            if request.get('profile_measurements') and request['recipe'] != 'all_pass_through':
+                raise ValueError('Measurement profiling requires All Pass-through')
             if request.get('source') not in {'live',*self.config.get('recordings',{})}:raise ValueError('Unknown source')
             duration=request.get('duration_seconds')
             if type(duration) not in (int,float) or not math.isfinite(duration) or not 1<=duration<=1800:raise ValueError('Duration must be 1–1800 active seconds')
@@ -90,6 +95,7 @@ class Manager:
                 validate(request)
             validate_fastcam(request.get('fastcam'),duration,request['source'],request['settings'].get('cameras'))
             with job_admission(self.root):
+                artifact_root(self.config)  # Reject unavailable recording media before admitting a job.
                 created=self.store.create(key,request)
             if created:
                 runner=Runner(self.store,key,request,self.config);self.runners[key]=runner;runner.thread.start()
@@ -212,7 +218,8 @@ def make_handler(manager,token):
                         q=parse_qs(u.query);after=int(q.get('after',['0'])[0]);limit=int(q.get('limit',['100'])[0])
                         result={'events':manager.store.events(key,after,limit),'status':manager.store.job(key)}
                     elif len(parts)==6 and parts[3]=='crops' and not post:
-                        body=read_crop(manager.store,manager.root,key,int(parts[4]),parts[5])
+                        body=read_crop(manager.store,manager.root,key,int(parts[4]),parts[5],
+                                       artifact_root=manager.config.get('artifact_root'))
                         self.send_response(200)
                         self.send_header('Content-Type','image/png')
                         self.send_header('Content-Length',str(len(body)))

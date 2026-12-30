@@ -1,0 +1,126 @@
+{
+  "schema": "beano-source-checkpoint/v1",
+  "recorded_at_utc": "2026-12-30T16:22:54.283044+00:00",
+  "scope": "60 Hz calibration and seven-valve geometry; validated All Pass-through stereo pipeline with timing-only classification. Actual selection remains a separate validation stage.",
+  "repositories": [
+    {
+      "project": "BeanoFastCap",
+      "branch": "agent/restore-60fps-and-harden-startup",
+      "commit": "d6acadc225bd3e3342156118fc682826eb5ae469",
+      "title": "Publish optional native timestamps with live stereo previews",
+      "repository": "ruskophase/BeanoFastCap"
+    },
+    {
+      "project": "Camera_Tuner",
+      "branch": "agent/configurable-60fps-calibration",
+      "commit": "1ab85721cd9c0b79b08f7f06cba4ef39b44e2097",
+      "title": "Default new calibration sessions to 60 Hz",
+      "repository": "ruskophase/Camera_Tuner"
+    },
+    {
+      "project": "ESP_Web_controller",
+      "branch": "agent/add-vibration-and-conveyor-controls",
+      "commit": "df3e365b270156a90489db28a1c93762fcf87121",
+      "title": "Load Candidate 11 optical and seven-valve settings",
+      "repository": "ruskophase/ESP_Web_controller"
+    },
+    {
+      "project": "beano_dataset_tools",
+      "branch": "agent/temp-90-flat-roi",
+      "commit": "c04b2be7ee380d6b36b8cd3c0ae5950e65e1589c",
+      "title": "Record 60 Hz camera and illumination calibration settings",
+      "repository": "ruskophase/beano_dataset_tools"
+    },
+    {
+      "project": "beano_esp",
+      "branch": "agent/s2-mini-dual-timing",
+      "commit": "e5b479c9ed4abe8109b0a6fcb8d64c7a4e36a4e5",
+      "title": "Remove retired FDC2214 polling from production S3 firmware",
+      "repository": "ruskophase/beano_esp"
+    },
+    {
+      "project": "pinkplane-align",
+      "branch": "agent/add-intrinsic-calibration",
+      "commit": "73168837a5842c7b15cf56a162652a715d90ac79",
+      "title": "Support 60 Hz capture and configurable nozzle-tool holes",
+      "repository": "ruskophase/pinkplane-align"
+    },
+    {
+      "project": "BeanoFlight",
+      "repository": "ruskophase/BeanoFlight",
+      "branch": "agent/asynchronous-simulation",
+      "revision_locator": "The commit containing this manifest",
+      "parent_revision": "312617755bc17f5629bc260bbe685fc6053fda78"
+    }
+  ],
+  "validation": {
+    "BeanoFlight": {
+      "passed": 540,
+      "skipped": 1,
+      "suite": "full tests/ with pytest",
+      "environment": "Isolated compatible SciPy/Matplotlib overlay; machine environment unchanged"
+    },
+    "BeanoSort controls": {
+      "passed": 17
+    },
+    "BeanoFastCap": {
+      "passed": 54,
+      "skipped": 3,
+      "native_self_test": "passed; installed binary already up to date"
+    },
+    "Camera_Tuner": {
+      "passed": 58
+    },
+    "pinkplane-align": {
+      "passed": 89,
+      "skipped": 2
+    },
+    "ESP_Web_controller": {
+      "passed": 4,
+      "suite": "draft handling, candidate settings, asset cache and speaker UI"
+    },
+    "beano_esp": {
+      "passed": 11,
+      "speaker_native_tests": [
+        {
+          "test": "speaker_control_test",
+          "result": "PASS controller, RMS validity and 120801 waveform settings"
+        },
+        {
+          "test": "speaker_lifecycle_test",
+          "result": "PASS peak command, cadence, fixed drive, timed completion, faults and stop during sampling"
+        }
+      ]
+    },
+    "beano_dataset_tools": {
+      "validation": "Both profile JSON documents parse and retain 60Hz / 20us lead / 16us lag controls"
+    },
+    "live_validation": {
+      "duration_seconds": 480.017,
+      "tracked_beans": 5622,
+      "two_pairs": 5622,
+      "on_time": 5579,
+      "full_gc_during_feed": 0,
+      "skipped_exposures_during_feed": 1
+    }
+  },
+  "live_profile": "../benchmarks/data/2026-12-30-gc-cleanup/request.json",
+  "live_report": "../benchmarks/2026-12-30-gc-cleanup-eight-minute-validation.md",
+  "qualification": {
+    "recipe": "all_pass_through",
+    "camera_hz": 60,
+    "speaker_duty_percent_override": 6,
+    "measurement_valve_lead_ms": 5,
+    "command_notice_ms": 4,
+    "trained_classification_validated": false,
+    "valves_actuated": false,
+    "physical_population_ground_truth_available": false,
+    "gc_policy_changed": false
+  },
+  "next_steps": [
+    "Preserve the tested 6% / 60Hz / 5ms diagnostic profile as a named operating baseline. Candidate 11 itself still has inherited 8% drive and 4ms valve lead; the validation request contains explicit overrides.",
+    "Connect the bounded stereo pipeline to real colour/classification decisions and the valve dispatcher, first with firing disabled. Use a simple validated colour rule if trained ResNet18 weights are unavailable.",
+    "Run 60-second physical sorting trials with a known reference mix and count both output containers to measure purity, recovery and unintended neighbouring deflections.",
+    "Use the captured crowding evidence to tune spacing or load if additional deadline margin is needed."
+  ]
+}

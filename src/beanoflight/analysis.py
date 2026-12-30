@@ -114,15 +114,16 @@ class AnalysisEngine:
         started = time.perf_counter_ns()
         detection_result = self.detector.detect(frame_bgr, self.background_bgr)
         detection_finished = time.perf_counter_ns()
+        candidates = (*detection_result.detections, *detection_result.continuations)
         centroids = tuple(
-            detection.centroid_px for detection in detection_result.detections
+            detection.centroid_px for detection in candidates
         )
         positions = (
             self.positions_mapper(centroids)
             if self.positions_mapper is not None
             else tuple(self.position_mapper(point) for point in centroids)
         )
-        if len(positions) != len(detection_result.detections):
+        if len(positions) != len(candidates):
             raise ValueError("batch coordinate mapper returned the wrong point count")
         observations = tuple(
             Observation(
@@ -131,17 +132,21 @@ class AnalysisEngine:
                 detection=detection,
                 position_mm=position_mm,
             )
-            for detection, position_mm in zip(detection_result.detections, positions)
+            for detection, position_mm in zip(candidates, positions)
         )
         mapping_finished = time.perf_counter_ns()
-        tracks = self.tracker.update(observations, timestamp_ns)
+        birth_count = len(detection_result.detections)
+        tracks = self.tracker.update(observations[:birth_count], timestamp_ns,
+                                     continuations=observations[birth_count:])
+        accepted_detections = (*detection_result.detections,
+                              *(o.detection for o in self.tracker.last_continuations))
         tracking_finished = time.perf_counter_ns()
         if on_tracked is not None:
             on_tracked(
                 FrameAnalysis(
                     frame_index,
                     timestamp_ns,
-                    detection_result.detections,
+                    accepted_detections,
                     self.tracker.last_rejections,
                     tracks,
                     (),
@@ -190,7 +195,7 @@ class AnalysisEngine:
         return FrameAnalysis(
             frame_index=frame_index,
             timestamp_ns=timestamp_ns,
-            detections=detection_result.detections,
+            detections=accepted_detections,
             rejections=self.tracker.last_rejections,
             tracks=tracks,
             predictions=predictions,

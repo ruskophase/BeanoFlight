@@ -8,6 +8,7 @@ build/
 dist/
 artifacts/
 .venv-model/
+.venv-yolo-benchmark/
 *.db
 *.db-shm
 *.db-wal

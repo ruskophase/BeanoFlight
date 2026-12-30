@@ -71,21 +71,49 @@ nozzle lacks an explicit channel assignment. Geometry cannot establish wiring.
 Before enabling external outputs, verify the rig's actual wiring and populate
 `valve_channel` on a copy of the map: unique integers 0–20 are **legacy logical
 channel numbers, not GPIO numbers**. They map to gate indices -10 through +10
-(`gate_index = valve_channel - 10`). The current three-channel breakout supports
-only channel 9 (-V1, GPIO1), 10 (V0, GPIO2) and 11 (+V1, GPIO3), with left/right
-defined as viewed by CamL. BeanoActuator translates those logical gates to USB
-mask bits 0, 1 and 2; other channels are rejected by the hardware service. Nozzle IDs
-and left-to-right order are not assumed to be electrical channel numbers.
+(`gate_index = valve_channel - 10`). The installed seven-channel breakout uses
+the following wiring, physically confirmed on 2026-12-26. Left/right are viewed
+by CamL; the centre nozzle is on physical driver V4.
+
+| CamL left-to-right nozzle | Logical gate | Map channel | Physical valve | Terminal | GPIO | USB mask bit |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | -3 | 7 | V7 | J8 | 7 | 6 |
+| 2 | -2 | 8 | V6 | J7 | 6 | 5 |
+| 3 | -1 | 9 | V5 | J6 | 5 | 4 |
+| 4 | 0 | 10 | V4 | J5 | 4 | 3 |
+| 5 | +1 | 11 | V3 | J4 | 3 | 2 |
+| 6 | +2 | 12 | V2 | J3 | 2 | 1 |
+| 7 | +3 | 13 | V1 | J2 | 1 | 0 |
+
+BeanoActuator translates these logical gates to the physical USB mask bits;
+other channels are rejected. Nozzle IDs and left-to-right order are not
+assumed to be electrical channel numbers. The original three-valve map and
+its GPIO1/2/3 assignment are not valid for this installation.
 Load the amended file as a new map; its checksum changes.
 
 Restart Flight, Registry, Sorter and Actuator together after this software
 upgrade. Measured multi-window output plans use a new v2 transport message;
 older actuator software rejects that message instead of flattening the
 windows. The existing firmware SCHEDULE command is used once per selected
-nozzle, with one aggregate decision/result audit. The three-channel breakout
-mapping requires the matching `beano-actuator-v3-3valve` firmware and updated
-host; the previous firmware is incompatible. The breakout has LEDs and FETs,
-but valves remain disconnected for bench testing.
+nozzle, with one aggregate decision/result audit. The seven-channel breakout
+requires the matching `beano-actuator-v4-7valve` firmware and updated host.
+
+The measured seven-nozzle map from 2026-12-28 uses the new tool's **3 mm holes,
+0 mm depth and 60 mm vertical offset**. Its capture accepted 20 CamL frames
+with no rejections. The raw map is preserved alongside a wired copy; both
+are bound to the final 2026-12-27 60 Hz calibration product. The wired copy
+passed the production geometry loader and seven-channel validator. See
+[the commissioning record](deployment/nozzle-alignment-2026-12-28.json) for
+exact paths, checksums, coordinates and wiring. The map and matching calibration
+were activated together on 2026-12-28 with **Candidate 11 · 60 Hz / seven valves**.
+The live machine API catalog was checked against their hashes. Candidate 11
+retains Candidate 10's feeding and valve pulse settings, uses 60 Hz triggers
+with LOW 50 µs and illumination lead 20 µs / lag 16 µs, and pins the new
+seven-channel map. The older settings files and machine configuration are
+retained for audit and rollback, but incompatible historical presets are no
+longer offered in the current job catalog. Both manual control panels load
+Candidate 11 for the installed speaker feeder. BeanoActuator remains in
+commissioning mode with automatic sorting disabled pending a live trial.
 
 ## Reproducibility
 

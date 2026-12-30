@@ -97,6 +97,21 @@ class RawReplayFrame:
             raise SourceError("RAW replay frame has no active CamR pair")
         return self._right_mosaic
 
+    def detached(self) -> RawReplayFrame:
+        """Retain immutable live payloads; copy reusable or mmap-backed buffers."""
+        def retain(array, mapping):
+            result = array.copy() if mapping is not None or array.flags.writeable else array.view()
+            result.setflags(write=False)
+            return result
+        return RawReplayFrame(
+            index=self.index, path=self.path,
+            detection_gray=retain(self.detection_gray, None),
+            native_size_px=self.native_size_px,
+            _mapping=None, _mosaic=retain(self.mosaic, self._mapping),
+            right_frame_index=self.right_frame_index,
+            right_timestamp_ns=self.right_timestamp_ns, right_path=self.right_path,
+            _right_mosaic=retain(self.right_mosaic, self._right_mapping))
+
     def close(self) -> None:
         self._mosaic = None
         self._payload = None
@@ -1477,6 +1492,21 @@ class RawCropProcessor:
         return self._process(raw, roi_left=x0, roi_top=y0, source_left=left, source_top=top,
                              source_right=right, source_bottom=bottom, crop_left=left,
                              crop_top=top, crop_size=max(width, height), padded=False)
+
+    def prepare_region(
+        self, mosaic: np.ndarray, left: int, top: int, width: int, height: int
+    ) -> Callable[[], np.ndarray]:
+        """Copy a bounded RAW rectangle so processing can outlive its camera frame."""
+        right, bottom = left + width, top + height
+        h, w = mosaic.shape
+        if width <= 0 or height <= 0 or min(left, top, w - right, h - bottom) < 0:
+            raise SourceError("requested RAW measurement region exceeds the sensor")
+        x0, y0 = max(0, left - 4), max(0, top - 4)
+        raw = mosaic[y0:min(h, bottom + 4), x0:min(w, right + 4)].copy()
+        return lambda: self._process(
+            raw, roi_left=x0, roi_top=y0, source_left=left, source_top=top,
+            source_right=right, source_bottom=bottom, crop_left=left,
+            crop_top=top, crop_size=max(width, height), padded=False)
 
     def prepare(
         self,

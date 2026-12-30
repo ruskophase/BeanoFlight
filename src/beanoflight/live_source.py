@@ -49,6 +49,10 @@ class SharedRawSnapshot:
     sequence: int
     timestamp_ns: int
     payload: bytes
+    dequeued_monotonic_ns: int = 0
+    published_monotonic_ns: int = 0
+    copy_started_monotonic_ns: int = 0
+    copy_completed_monotonic_ns: int = 0
 
 
 class SharedRawRegion:
@@ -61,6 +65,7 @@ class SharedRawRegion:
         self.height = 0
         self.stride = 0
         self.frame_bytes = 0
+        self.header_bytes = _PREVIEW_HEADER_BYTES
         deadline = time.monotonic() + timeout_seconds
         last_error = "shared-memory file has not appeared"
         while time.monotonic() < deadline:
@@ -88,7 +93,7 @@ class SharedRawRegion:
                     mapping.close()
                     time.sleep(0.01)
                     continue
-                if version != _PREVIEW_VERSION or header_bytes != _PREVIEW_HEADER_BYTES:
+                if (version, header_bytes) not in ((1, 64), (2, 128)):
                     raise SourceError(
                         f"unsupported FastCap shared-memory layout v{version}/{header_bytes}"
                     )
@@ -105,6 +110,7 @@ class SharedRawRegion:
                 self.height = int(height)
                 self.stride = int(stride)
                 self.frame_bytes = int(frame_bytes)
+                self.header_bytes = int(header_bytes)
                 return
             except Exception:
                 if not mapping.closed:
@@ -130,16 +136,19 @@ class SharedRawRegion:
                 return None
             if bytes_used != self.frame_bytes or timestamp_ns <= 0:
                 continue
+            timing = struct.unpack_from('<QQ', mapping, 64) if self.header_bytes == 128 else (0, 0)
+            copy_started = time.monotonic_ns() if timing[0] else 0
             payload = bytes(
                 mapping[
-                    _PREVIEW_HEADER_BYTES : _PREVIEW_HEADER_BYTES + self.frame_bytes
+                    self.header_bytes : self.header_bytes + self.frame_bytes
                 ]
             )
             generation_after = struct.unpack_from(
                 "<Q", mapping, _GENERATION_OFFSET
             )[0]
             if generation_before == generation_after and not generation_after & 1:
-                return SharedRawSnapshot(current_sequence, timestamp_ns, payload)
+                return SharedRawSnapshot(current_sequence, timestamp_ns, payload, *timing,
+                                         copy_started, time.monotonic_ns() if timing[0] else 0)
         return None
 
     def close(self) -> None:
@@ -165,6 +174,7 @@ class FastCapLiveProducer:
         test_override: bool = False,
         event_callback: Callable[[dict[str, Any]], None] | None = None,
         record_raw: bool = False,
+        capture_timing: bool = False,
     ) -> None:
         self.calibration_pack = calibration_pack.expanduser().resolve()
         self.state_root = state_root.expanduser().resolve()
@@ -178,6 +188,7 @@ class FastCapLiveProducer:
         self.test_override = bool(test_override)
         self.event_callback = event_callback or (lambda _event: None)
         self.record_raw = record_raw
+        self.capture_timing = capture_timing
         self.process: subprocess.Popen[str] | None = None
         self.clock_source_timestamp_ns = 0
         self.clock_monotonic_ns = 0
@@ -229,6 +240,8 @@ class FastCapLiveProducer:
             command.extend(("--witness-result", str(self.witness_result)))
         if self.test_override:
             command.append("--test-override")
+        if self.capture_timing:
+            command.append('--preview-timing')
         if self.record_raw:
             command[2:4] = ["beanoflight.machine_jobs.capture"]
         self.process = subprocess.Popen(
@@ -562,9 +575,12 @@ class SharedMemoryRawStereoSource(MMapRawVideoSource):
             self._record_gaps(left, right)
             self._timestamps.append(left.timestamp_ns)
         self._pair_skews_ns.append(abs(right.timestamp_ns - left.timestamp_ns))
+        matched_ns = time.monotonic_ns() if left.dequeued_monotonic_ns else 0
         left_mosaic = self._mosaic(left, "CamL")
         right_mosaic = self._mosaic(right, "CamR")
         detection_gray = self._detection_plane(left_mosaic, self._stored_detection_lut)
+        if matched_ns:
+            self._last_capture_timing = (left, right, matched_ns, time.monotonic_ns())
         left_path = Path(f"live/CamL/{left.sequence:010d}.raw")
         right_path = Path(f"live/CamR/{right.sequence:010d}.raw")
         pair = _RawStereoPair(
@@ -597,7 +613,7 @@ class SharedMemoryRawStereoSource(MMapRawVideoSource):
         base = super().stereo_statistics()
         return {
             **base,
-            "transport": "FastCap shared-memory latest-frame v1",
+            "transport": "FastCap shared-memory latest-frame v2" if hasattr(self, '_last_capture_timing') else "FastCap shared-memory latest-frame v1",
             "caml_green_lookup": "opencv" if self._detection_plane is _opencv_green_plane else "numpy",
             "background_samples": self._background_samples,
             "sequence_drops": dict(self._sequence_drops),
@@ -608,8 +624,44 @@ class SharedMemoryRawStereoSource(MMapRawVideoSource):
             ),
         }
 
+    def record_capture_timing(self, to_host):
+        from array import array
+        if not hasattr(self, '_last_capture_timing'):
+            return
+        if not hasattr(self, '_capture_timing_samples'):
+            self._capture_timing_samples = {}
+        left, right, matched, ready = self._last_capture_timing
+        values = {'pair_to_green_ready_ms': (ready-matched)/1e6}
+        for name, snapshot in (('CamL',left),('CamR',right)):
+            values.update({name+'_'+key: value/1e6 for key,value in {
+                'capture_to_dequeue_ms': snapshot.dequeued_monotonic_ns-to_host(snapshot.timestamp_ns),
+                'dequeue_to_publish_ms': snapshot.published_monotonic_ns-snapshot.dequeued_monotonic_ns,
+                'publish_to_reader_copy_ms': snapshot.copy_started_monotonic_ns-snapshot.published_monotonic_ns,
+                'reader_copy_ms': snapshot.copy_completed_monotonic_ns-snapshot.copy_started_monotonic_ns,
+                'copy_to_pair_ms': matched-snapshot.copy_completed_monotonic_ns,
+                'capture_to_green_ready_ms': ready-to_host(snapshot.timestamp_ns),
+            }.items()})
+        for name,value in values.items():
+            self._capture_timing_samples.setdefault(name,array('d')).append(value)
+
+    def capture_timing_report(self):
+        return {name: {'count':len(values), 'mean':float(np.mean(values)),
+                      'p50':float(np.percentile(values,50)), 'p95':float(np.percentile(values,95)),
+                      'p99':float(np.percentile(values,99)), 'min':min(values), 'max':max(values)}
+                for name,values in getattr(self, '_capture_timing_samples', {}).items() if values}
+
+    def release_frame(self, frame) -> None:
+        # Workers retain their own snapshot and pair before the reader releases
+        # a frame. Only retire entries owned by this source: closing a detached
+        # snapshot must not evict an original frame that is still in use.
+        owned = isinstance(frame, RawReplayFrame) and self._active.get(id(frame)) is frame
+        super().release_frame(frame)
+        if owned:
+            self._stereo_pairs.pop(frame.index, None)
+
     def close(self) -> None:
         super().close()
+        getattr(self, '_stereo_pairs', {}).clear()
         for region in getattr(self, "_regions", {}).values():
             region.close()
 

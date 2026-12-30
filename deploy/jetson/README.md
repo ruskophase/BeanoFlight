@@ -1,5 +1,8 @@
 # Jetson boot profiles
 
+For operating PinkPlane and Camera Tuner from the Raspberry Pi without a physical
+Jetson monitor, see [Browser commissioning desktop](commissioning-desktop.md).
+
 `install_boot_profiles.py` derives six Beano entries from the active dual-IMX296
 extlinux entry and retains every unrelated entry, including the original kernel
 fallback. It makes a timestamped backup before an atomic replacement.
@@ -25,10 +28,29 @@ Performance entries add `beanoflight.performance=1`, which activates the
 conditional service and runs `jetson_clocks`. The selected `nvpmodel` power mode
 remains independently persistent; this Jetson should remain in `MAXN_SUPER`.
 
-Keep Desktop as the default until every entry has been boot-tested. The
-performance service does nothing on normal, headless-only, or safe-driver boots.
+The default is **Beano Headless Performance**, selected after **10 seconds**
+without a menu selection (`TIMEOUT 100`, in tenths of a second). Desktop and
+safe-driver entries remain available for an explicit selection. Installing this
+configuration changes the next boot; it does not alter the current session.
+The performance service does nothing on normal, headless-only, or safe-driver boots.
 All headless profiles start the normal multi-user target, so the existing SSH
 service remains available without starting the graphical desktop.
+
+On an unattended station, enable user lingering so already-enabled Beano user
+services start without an interactive login:
+
+```bash
+sudo loginctl enable-linger doceave
+```
+
+This was applied on 29 December 2026. It does not enable disabled user services;
+the commissioning valve service remains an explicitly started service. The
+browser commissioning desktop is also started on demand. Stop its target after
+calibration when measuring sorting performance:
+
+```bash
+systemctl --user stop beano-commissioning.target
+```
 
 On the development Jetson, the UEFI selector numbers these entries from zero:
 

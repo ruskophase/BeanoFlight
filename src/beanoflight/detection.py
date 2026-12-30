@@ -69,6 +69,7 @@ class DetectorSettings:
 class DetectionResult:
     detections: tuple[Detection, ...]
     stages: tuple[PipelineStage, ...]
+    continuations: tuple[Detection, ...] = ()
 
 
 class BeanDetector:
@@ -359,7 +360,8 @@ class BeanDetector:
 class RawGreenDetector:
     """Bean segmentation on the compact green plane of an RGGB RAW frame."""
 
-    def __init__(self, settings: DetectorSettings | None = None, *, retain_component_geometry: bool = False) -> None:
+    def __init__(self, settings: DetectorSettings | None = None, *, retain_component_geometry: bool = False,
+                 collect_continuations: bool = False) -> None:
         self.settings = settings or DetectorSettings()
         self.settings.validate()
         self._background_source: np.ndarray | None = None
@@ -369,6 +371,7 @@ class RawGreenDetector:
         self._last_detection_labels: dict[int, int] = {}
         self._last_native_size: tuple[int, int] | None = None
         self._retain_component_geometry = retain_component_geometry
+        self.collect_continuations = collect_continuations
         self.component_geometry: tuple[np.ndarray, np.ndarray] | None = None
 
     def detect(
@@ -455,6 +458,7 @@ class RawGreenDetector:
         scale_x = processing_size[0] / native_width
         scale_y = processing_size[1] / native_height
         detections: list[Detection] = []
+        continuations: list[Detection] = []
         for label in range(1, count):
             x, y, width, height, area = (int(value) for value in stats[label])
             native_x = max(0, round(x / scale_x))
@@ -462,7 +466,7 @@ class RawGreenDetector:
             native_width_component = max(1, round(width / scale_x))
             native_height_component = max(1, round(height / scale_y))
             native_area = max(1, round(area / (scale_x * scale_y)))
-            if not (
+            admissible_birth = (
                 settings.min_area_px <= native_area <= settings.max_area_px
                 and settings.min_width_px
                 <= native_width_component
@@ -470,7 +474,19 @@ class RawGreenDetector:
                 and settings.min_height_px
                 <= native_height_component
                 <= settings.max_height_px
-            ):
+            )
+            # A rotating bean can become narrower without ceasing to be a bean.
+            # Keep complete, solid components as continuation-only candidates;
+            # they must never create a new public ID or bypass shape checks.
+            admissible_continuation = self.collect_continuations and (
+                max(100, settings.min_area_px / 2) <= native_area <= settings.max_area_px
+                and settings.min_width_px / 2 <= native_width_component <= settings.max_width_px
+                and settings.min_height_px / 2 <= native_height_component <= settings.max_height_px
+                and native_x > 0 and native_y > 0
+                and native_x + native_width_component < native_width
+                and native_y + native_height_component < native_height
+            )
+            if not (admissible_birth or admissible_continuation):
                 continue
             roi_labels = labels[y : y + height, x : x + width]
             component_mask = np.asarray(roi_labels == label, dtype=np.uint8) * 255
@@ -510,10 +526,11 @@ class RawGreenDetector:
                     solidity=float(solidity),
                     mean_bgr=(mean_gray, mean_gray, mean_gray),
                 )
-            detections.append(detection)
+            (detections if admissible_birth else continuations).append(detection)
             self._last_detection_labels[id(detection)] = label
         detections.sort(key=lambda value: (value.centroid_px[1], value.centroid_px[0]))
-        return DetectionResult(tuple(detections), ())
+        continuations.sort(key=lambda value: (value.centroid_px[1], value.centroid_px[0]))
+        return DetectionResult(tuple(detections), (), tuple(continuations))
 
     @property
     def component_labels(self):

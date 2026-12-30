@@ -37,6 +37,13 @@ class TrackerSettings:
     left_birth_margin_px: int = 50
     right_birth_margin_px: int = 50
     require_top_birth: bool = True
+    continuity_checks: bool = False
+    maximum_horizontal_speed_mm_s: float = 200.0
+    association_vertical_speed_slack_mm_s: float = 500.0
+    association_position_slack_mm: float = 1.0
+    continuation_position_slack_mm: float = 2.0
+    continuation_measurement_sigma_mm: float = 0.75
+    association_ambiguity_margin: float = 0.05
 
     def validate(self) -> None:
         positive = (
@@ -46,6 +53,11 @@ class TrackerSettings:
             self.association_gate_sigma,
             self.birth_zone_depth_mm,
             self.exit_margin_mm,
+            self.maximum_horizontal_speed_mm_s,
+            self.association_vertical_speed_slack_mm_s,
+            self.association_position_slack_mm,
+            self.continuation_position_slack_mm,
+            self.continuation_measurement_sigma_mm,
         )
         if any(not math.isfinite(value) or value <= 0 for value in positive):
             raise ValueError("tracker scale and noise settings must be positive")
@@ -55,6 +67,8 @@ class TrackerSettings:
             raise ValueError("appearance weight cannot be negative")
         if self.left_birth_margin_px < 0 or self.right_birth_margin_px < 0:
             raise ValueError("birth margins cannot be negative")
+        if not 0 <= self.association_ambiguity_margin < 1:
+            raise ValueError("association ambiguity margin must be between zero and one")
 
 
 class _Track:
@@ -111,12 +125,12 @@ class _Track:
         self.timestamp_ns = timestamp_ns
 
     def innovation(
-        self, observation: Observation, settings: TrackerSettings
+        self, observation: Observation, settings: TrackerSettings, *, measurement_sigma_mm: float | None = None,
     ) -> tuple[np.ndarray, np.ndarray, float]:
         measurement = np.asarray(observation.position_mm, dtype=np.float64)
         residual = measurement - self.state[:2]
         innovation_covariance = self.covariance[:2, :2] + np.eye(2) * (
-            settings.measurement_sigma_mm**2
+            (settings.measurement_sigma_mm if measurement_sigma_mm is None else measurement_sigma_mm)**2
         )
         try:
             distance_squared = float(
@@ -126,18 +140,43 @@ class _Track:
             distance_squared = math.inf
         return residual, innovation_covariance, distance_squared
 
-    def match_cost(self, observation: Observation, settings: TrackerSettings) -> float:
-        _residual, _covariance, distance_squared = self.innovation(observation, settings)
+    def match_cost(self, observation: Observation, settings: TrackerSettings, *, continuation: bool = False) -> float:
+        continuity_cost = 0.0
+        if settings.continuity_checks:
+            last = self.history[-1]
+            dt = (observation.timestamp_ns - last.timestamp_ns) / 1_000_000_000.0
+            dx = observation.position_mm[0] - last.position_mm[0]
+            dy = observation.position_mm[1] - last.position_mm[1]
+            # Initial velocity covariance grows very wide after missing frames.
+            # It must not permit a different incoming bean to inherit this ID.
+            if dt <= 0 or dy < -settings.association_position_slack_mm:
+                return math.inf
+            horizontal_limit = settings.maximum_horizontal_speed_mm_s * dt + settings.association_position_slack_mm
+            if abs(dx) > horizontal_limit:
+                return math.inf
+            horizontal_residual = observation.position_mm[0] - self.state[0]
+            if continuation and abs(horizontal_residual) > settings.continuation_position_slack_mm:
+                return math.inf
+            # The broad initial Kalman velocity prior otherwise makes an
+            # adjacent, similarly sized bean cheaper than a rotating original.
+            vertical_limit = settings.association_vertical_speed_slack_mm_s * dt + settings.association_position_slack_mm
+            continuity_cost = ((horizontal_residual / horizontal_limit) ** 2
+                               + ((observation.position_mm[1] - self.state[1]) / vertical_limit) ** 2)
+        _residual, _covariance, distance_squared = self.innovation(observation, settings,
+            measurement_sigma_mm=settings.continuation_measurement_sigma_mm if continuation else None)
         gate_squared = settings.association_gate_sigma**2
         if not math.isfinite(distance_squared) or distance_squared > gate_squared:
             return math.inf
         area_ratio = max(observation.detection.area_px, 1) / max(self.last_area_px, 1)
         appearance = abs(math.log(area_ratio)) * settings.appearance_weight
-        cost = distance_squared / gate_squared + appearance
+        # Both terms describe position error; do not count it twice for an
+        # established track whose Kalman covariance is already informative.
+        cost = max(distance_squared / gate_squared, continuity_cost) + appearance
         return cost if cost < 1.0 else math.inf
 
-    def update(self, observation: Observation, settings: TrackerSettings) -> None:
-        residual, innovation_covariance, _distance = self.innovation(observation, settings)
+    def update(self, observation: Observation, settings: TrackerSettings, *, continuation: bool = False) -> None:
+        sigma = settings.continuation_measurement_sigma_mm if continuation else settings.measurement_sigma_mm
+        residual, innovation_covariance, _distance = self.innovation(observation, settings, measurement_sigma_mm=sigma)
         gain = self.covariance[:, :2] @ np.linalg.inv(innovation_covariance)
         self.state = self.state + gain @ residual
         identity = np.eye(4)
@@ -146,7 +185,7 @@ class _Track:
         )
         # Joseph form protects symmetry and positive semidefiniteness.
         residual_operator = identity - gain @ measurement_matrix
-        measurement_covariance = np.eye(2) * settings.measurement_sigma_mm**2
+        measurement_covariance = np.eye(2) * sigma**2
         self.covariance = (
             residual_operator @ self.covariance @ residual_operator.T
             + gain @ measurement_covariance @ gain.T
@@ -216,6 +255,7 @@ class TrackManager:
         self._suppressed: dict[BeanRef, tuple[_Track, str]] = {}
         self._pending_births: dict[BeanRef, _Track] = {}
         self.last_rejections: tuple[DetectionRejection, ...] = ()
+        self.last_continuations: tuple[Observation, ...] = ()
 
     @property
     def active_count(self) -> int:
@@ -230,8 +270,13 @@ class TrackManager:
         return len(self._pending_births)
 
     def update(
-        self, observations: Sequence[Observation], timestamp_ns: int
+        self, observations: Sequence[Observation], timestamp_ns: int, *,
+        continuations: Sequence[Observation] = (),
     ) -> tuple[TrackSnapshot, ...]:
+        if continuations and not self.settings.continuity_checks:
+            raise ValueError("continuation candidates require guarded association")
+        birth_count = len(observations)
+        observations = (*observations, *continuations)
         if any(observation.timestamp_ns != timestamp_ns for observation in observations):
             raise ValueError("all observations must use the frame timestamp")
         rejections: list[DetectionRejection] = []
@@ -247,18 +292,36 @@ class TrackManager:
         )
         for track_index, track in enumerate(association_tracks):
             for observation_index, observation in enumerate(observations):
+                if observation_index >= birth_count and track_index >= len(tracks) + len(suppressed_tracks):
+                    continue  # An incomplete entry candidate still needs a normal birth detection.
                 costs[track_index, observation_index] = track.match_cost(
-                    observation, self.settings
+                    observation, self.settings, continuation=observation_index >= birth_count
                 )
-        matches = _optimal_assignment(costs)
+        matches = (
+            _unambiguous_assignment(costs, self.settings.association_ambiguity_margin)
+            if self.settings.continuity_checks else _optimal_assignment(costs)
+        )
         matched_association_tracks = {track_index for track_index, _ in matches}
         matched_observations = {observation_index for _, observation_index in matches}
+        disputed_observations = set()
+        if self.settings.continuity_checks:
+            for track_index, row in enumerate(costs):
+                if track_index in matched_association_tracks:
+                    continue
+                finite = np.flatnonzero(np.isfinite(row))
+                if len(finite):
+                    best = float(np.min(row[finite]))
+                    disputed_observations.update(int(i) for i in finite
+                        if row[i] <= best + self.settings.association_ambiguity_margin)
+        self.last_continuations = tuple(
+            observations[index] for _, index in matches if index >= birth_count
+        )
         emitted: list[TrackSnapshot] = []
         for track_index, observation_index in matches:
             track = association_tracks[track_index]
             if track_index < len(tracks):
                 previous_status = track.status
-                track.update(observations[observation_index], self.settings)
+                track.update(observations[observation_index], self.settings, continuation=observation_index >= birth_count)
                 if (
                     previous_status == TrackStatus.TENTATIVE
                     and track.status == TrackStatus.CONFIRMED
@@ -267,7 +330,7 @@ class TrackManager:
             elif track_index < len(tracks) + len(suppressed_tracks):
                 suppressed_index = track_index - len(tracks)
                 reason = suppressed_items[suppressed_index][1]
-                track.update(observations[observation_index], self.settings)
+                track.update(observations[observation_index], self.settings, continuation=observation_index >= birth_count)
                 rejections.append(
                     DetectionRejection(
                         observations[observation_index],
@@ -316,6 +379,13 @@ class TrackManager:
 
         for observation_index, observation in enumerate(observations):
             if observation_index in matched_observations:
+                continue
+            if observation_index >= birth_count:
+                rejections.append(DetectionRejection(observation, "unmatched continuation candidate"))
+                continue
+            if observation_index in disputed_observations:
+                # Do not turn a disputed observation into a duplicate birth.
+                rejections.append(DetectionRejection(observation, "ambiguous track association"))
                 continue
             edge_reason = self._edge_rejection_reason(observation)
             if edge_reason is not None:
@@ -456,6 +526,30 @@ class TrackManager:
                 payload={"hits": track.hits, "status": track.status.value},
             )
         )
+
+
+def _unambiguous_assignment(costs: np.ndarray, margin: float) -> tuple[tuple[int, int], ...]:
+    """Require a unique mutual best match; abstain when identities are disputed.
+
+    Unlike a forced assignment this never swaps a close second choice into a
+    track merely to maximize the match count. It is also bounded for frames
+    containing many small continuation candidates.
+    """
+    if costs.ndim != 2:
+        raise ValueError("assignment costs must be a matrix")
+
+    def unique_best(values):
+        finite = np.flatnonzero(np.isfinite(values))
+        if not len(finite):
+            return None
+        ordered = finite[np.argsort(values[finite], kind="stable")]
+        if len(ordered) > 1 and values[ordered[1]] - values[ordered[0]] <= margin:
+            return None
+        return int(ordered[0])
+
+    rows = [unique_best(row) for row in costs]
+    columns = [unique_best(column) for column in costs.T]
+    return tuple((i, j) for i, j in enumerate(rows) if j is not None and columns[j] == i)
 
 
 def _optimal_assignment(costs: np.ndarray) -> tuple[tuple[int, int], ...]:

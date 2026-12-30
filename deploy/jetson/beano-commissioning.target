@@ -1,0 +1,5 @@
+[Unit]
+Description=Beano on-demand browser commissioning desktop
+Requires=beano-commissioning-desktop.service
+Wants=beano-commissioning-browser.service beano-commissioning-pi-tunnel.service
+After=beano-commissioning-desktop.service beano-commissioning-browser.service beano-commissioning-pi-tunnel.service

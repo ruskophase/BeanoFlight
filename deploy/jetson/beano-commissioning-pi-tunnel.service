@@ -1,0 +1,13 @@
+[Unit]
+Description=Beano commissioning SSH connection to Raspberry Pi
+PartOf=beano-commissioning.target
+BindsTo=beano-commissioning-desktop.service
+After=beano-commissioning-desktop.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh -NT -i %h/.ssh/beano_commissioning_pi_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -R 127.0.0.1:8097:127.0.0.1:8097 doceave@10.203.77.197
+Restart=on-failure
+RestartSec=5
+UMask=0077
